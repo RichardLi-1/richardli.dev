@@ -106,3 +106,52 @@ OPENAI_API_KEY=...
 ## License
 
 All rights reserved. The code in this repository is not licensed for reuse, redistribution, or modification without explicit permission from the author.
+
+---
+
+## Changelog
+
+### 10/14/2026 - v2.8.0
+- "Let Richard drive" (experimental): the chatbot shrinks into an orb that points things out, clicks, opens pages and gives tours
+- WebMCP tools and `/llms.txt`, so AI agents can read and drive the site
+- AI assistant traffic tracking: ChatGPT, Perplexity and Claude referrals, plus AI bots that fetch pages
+- Case study launches finish their morph before loading, with a skeleton while slow pages load
+- Case study images load in blurred and come into focus; videos get posters
+- Cursor turns grey over bright images and videos so it doesn't disappear
+- Accessibility: nav and main landmarks, missing alt text added
+- Team lunch photo on the AMD case study
+
+### 10/03/2026 - v2.7.0
+- iPadOS-style cursor across the site
+- iOS-style launch animations into case studies and back out to the homepage
+- TikTok-style scrollable projects (behind a feature flag)
+- Outbound links carry referral info to my other sites
+
+### 09/23/2026 - v2.6.0
+- AMD case study, plus CBTC and FormulaTech Hacks in the work grid
+- PostHog analytics; referral source now lasts the whole visit
+- Oversized project images resized (largest went from 17MB to 2.8MB)
+
+### 05/24/2026 - v2.5.0
+- About page redesign and new footer
+- Case studies moved from `/work/<id>` to `/<id>`, with a next-case-study button
+
+### 04/21/2026 - v2.4.0
+- Case study side navigation and shared reading width
+- 404 page suggests the closest matching page
+
+### 04/10/2026 - v2.3.0
+- Squircle corners everywhere
+- Chat follow-up chips and link cards
+
+### 04/06/2026 - v2.2.1
+- `/projects` → `/work`, `/more` → `/about`; light high contrast mode
+
+### 04/05/2026 - v2.2.0
+- Fonts load locally; performance pass
+
+### 03/30/2026 - v2.1.0
+- Editorial homepage and Transit Fanning photo gallery
+
+### 03/24/2026 - v2.0.2
+- 404 page, chat suggestion chips, and changelogs
