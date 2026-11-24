@@ -453,6 +453,23 @@ h3 {
 
 .photo-card:hover { transform: scale(0.98); }
 
+/* ── Glisse (experimental) ──────────────────────────────────────── */
+/* Glisse (https://glisse.kelvinzhang.ca) injects its own stylesheet at the very
+   start of <head>, so a rule here wins over one of its rules with the same
+   specificity. Its colours follow <html data-theme>, which layout-content.tsx
+   keeps in sync with the site's light/dark class.
+   📖 Learn: CSS cascade order */
+
+/* The desktop header pills are see-through until you scroll. data-resting
+   switches the glass off while keeping the element mounted. */
+.lg-glass[data-resting] {
+  background-color: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* ── Liquid glass pill ──────────────────────────────────────────── */
 .liquid-glass-pill {
   backdrop-filter: blur(24px) saturate(180%);
@@ -598,21 +615,9 @@ html.ipad-cursor-on .nav-item:hover { background: transparent; }
 .header-pill a:hover,
 .header-pill button:hover { color: var(--text); }
 
-.dark .header-pill {
-  background: linear-gradient(135deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.18) 100%);
-  border-color: rgba(255,255,255,0.18);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: 0 2px 20px rgba(0,0,0,0.2);
-}
-
-.light .header-pill {
-  background: linear-gradient(135deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.45) 100%);
-  border-color: rgba(255,255,255,0.6);
-  backdrop-filter: blur(4px) saturate(180%);
-  -webkit-backdrop-filter: blur(4px) saturate(180%);
-  box-shadow: 0 2px 20px rgba(0,0,0,0.12);
-}
+/* The mobile pill's background, border, blur and shadow used to live here. The
+   pill is a Glisse <Glass> now, which draws all of those itself; these rules
+   (.dark .header-pill beats .lg-glass on specificity) would have painted over it. */
 
 /* ── Animations ─────────────────────────────────────────────────── */
 @keyframes shimmer {
@@ -775,8 +780,13 @@ html.hc.light {
   --glass-bg: rgba(255, 255, 255, 0.97);
 }
 
+/* .lg-*: Glisse's glass surfaces, buttons and inputs go solid in high contrast too.
+   The background shorthand also clears the lit rim Glisse draws as a background-image. */
 html.hc .liquid-glass-pill,
-html.hc .header-pill {
+html.hc .header-pill,
+html.hc .lg-glass,
+html.hc .lg-button,
+html.hc .lg-input {
   background: #000 !important;
   border: 2px solid #fff !important;
   backdrop-filter: none !important;
@@ -787,7 +797,10 @@ html.hc .header-pill {
 }
 
 html.hc.light .liquid-glass-pill,
-html.hc.light .header-pill {
+html.hc.light .header-pill,
+html.hc.light .lg-glass,
+html.hc.light .lg-button,
+html.hc.light .lg-input {
   background: #fff !important;
   border: 2px solid #000 !important;
   color: #000 !important;

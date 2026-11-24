@@ -2,6 +2,7 @@
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { usePathname } from "next/navigation"
+import { useTheme } from "next-themes"
 // Lenis smooth/slow scroll disabled for now — re-enable the import + effect below to restore.
 // import Lenis from "lenis"
 import dynamic from "next/dynamic"
@@ -35,6 +36,18 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   const { isPersonalized } = useWindowsXP()
   // Windows XP is its own page now (app/xp), with none of the site's chrome
   const isXPPage = usePathname() === "/xp"
+
+  // Glisse (the liquid-glass components) picks light or dark glass from a
+  // data-theme attribute on <html>, and follows the OS setting when there isn't
+  // one. next-themes marks the theme with a class instead, so copy the theme it
+  // settled on onto data-theme as well. resolvedTheme, not theme: theme can be
+  // the word "system", while resolvedTheme is always "light" or "dark".
+  // Until this runs Glisse follows the OS, which is also this site's default.
+  // 📖 Learn: next-themes resolvedTheme, element.dataset
+  const { resolvedTheme } = useTheme()
+  useEffect(() => {
+    if (resolvedTheme) document.documentElement.dataset.theme = resolvedTheme
+  }, [resolvedTheme])
 
   // The extras mount one at a time once the page has loaded and the browser is
   // idle, so they don't compete with hydration and the first scroll. Mounting
