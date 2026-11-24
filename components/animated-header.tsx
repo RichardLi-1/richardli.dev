@@ -1,6 +1,11 @@
 "use client"
 import { useState, useEffect, useRef } from "react"
+import type { CSSProperties } from "react"
 import Link from "next/link"
+// Glisse: Apple-style "Liquid Glass" components (https://glisse.kelvinzhang.ca).
+// <Glass> is a plain <div> that refracts what's behind it; <Button> is a glass button.
+// Experimental: everything glass on this branch comes from here.
+import { Button, Glass } from "glisse"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, Home, X, Sun, Moon, Linkedin, Github, Mail, Contrast, MessageCircle, Volume2, VolumeX, Play } from "lucide-react"
 import dynamic from "next/dynamic"
@@ -332,8 +337,12 @@ export function AnimatedHeader({
   // ── Mobile bottom pill ──
   // This is a fixed pill pinned to the bottom of the viewport on mobile.
   // It's a separate component defined inline so it can close over all the state above.
+  // The pill itself is a Glisse <Glass>; header-pill stays for its text colours
+  // and high-contrast rules (globals.css). Its old blur/border/shadow are gone:
+  // the glass draws its own frost, edge and shadow.
   const PillNav = () => (
-    <nav aria-label="Site" className="header-pill max-w-xl mx-auto rounded-full backdrop-blur-xl border shadow-2xl h-[54px]">
+    <nav aria-label="Site" className="max-w-xl mx-auto">
+     <Glass className="header-pill rounded-full h-[54px]">
       <div className="flex items-center justify-between gap-2 p-3">
         {/* Left side: "RL" logo on homepage, back arrow on detail pages, nothing otherwise */}
         {isHomepage ? (
@@ -416,6 +425,7 @@ export function AnimatedHeader({
           )}
         </div>
       </div>
+     </Glass>
     </nav>
   )
 
@@ -449,7 +459,13 @@ export function AnimatedHeader({
         // Mobile: fixed bottom sheet, slides up to cover the bottom half of the screen.
         // z-index 62 keeps it above page content but below the pill nav (z-index 70).
         // borderRadius only on top corners — it's flush with the bottom edge.
-        <div
+        // A Glisse <Glass> sheet. It keeps the site's mostly-opaque --glass-bg so the
+        // chat text stays readable, and sets the frost through --lg-blur (Glisse's
+        // default is a clear 3px). No inline backdropFilter: Glisse puts its
+        // refraction filter in that same property, so overriding it would switch the
+        // glass off. backgroundColor, not background: the shorthand would also wipe
+        // the lit rim Glisse draws as a background-image.
+        <Glass
           ref={mobileSheetRef}
           data-agent-ignore // the agent never points at the chat itself (lib/agent-page-map.ts)
           style={{
@@ -459,15 +475,13 @@ export function AnimatedHeader({
             height: "50vh",
             zIndex: 62,
             display: "flex", flexDirection: "column",
-            background: "var(--glass-bg)",
-            backdropFilter: "blur(20px) saturate(160%)",
-            WebkitBackdropFilter: "blur(20px) saturate(160%)",
-            border: "1px solid var(--border-2)",
+            backgroundColor: "var(--glass-bg)",
+            "--lg-blur": "20px",
             borderRadius: "20px 20px 0 0",
             boxShadow: "0 -8px 40px rgba(0,0,0,0.35)",
             overflow: "hidden",
             animation: "slideUpSheet 0.32s cubic-bezier(0.32, 0.72, 0, 1)",
-          }}
+          } as CSSProperties} // the cast lets a CSS variable sit among normal style keys
         >
           {/* Title bar — swipe down here to dismiss the sheet.
               Touch handlers update the sheet + pill transforms directly via refs (no setState)
@@ -543,24 +557,20 @@ export function AnimatedHeader({
               <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 13, color: "var(--text)", letterSpacing: "0.03em" }}>Richard</span>
               <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>
             </div>
-            <button
-              onClick={() => setIsChatOpen(false)}
-              className="nav-item"
-              style={{ padding: "4px 6px", cursor: "pointer" }}
-              aria-label="Close chat"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {/* A Glisse glass button: icon only, so it's a 40px circle (like an iOS sheet's X) */}
+            <Button icon={<X className="w-4 h-4" />} onClick={() => setIsChatOpen(false)} aria-label="Close chat" />
           </div>
           <div style={{ flex: 1, overflow: "hidden", padding: "16px 18px", minHeight: 0 }}>
             <ChatBox fullHeight />
           </div>
-        </div>
+        </Glass>
       )}
 
       {isChatOpen && !isMobile && (
         // Desktop: draggable + resizable floating window (unchanged behaviour)
-        <div
+        // A Glisse <Glass> window, set up like the mobile sheet above (readable
+        // --glass-bg fill, frost via --lg-blur, no inline backdropFilter/border).
+        <Glass
           data-agent-ignore // the agent never points at the chat itself (lib/agent-page-map.ts)
           className="squircle"
           style={{
@@ -571,15 +581,13 @@ export function AnimatedHeader({
             width: chatSize.w,
             height: chatSize.h,
             display: "flex", flexDirection: "column",
-            background: "var(--glass-bg)",
-            backdropFilter: "blur(24px) saturate(180%)",
-            WebkitBackdropFilter: "blur(24px) saturate(180%)",
-            border: "1px solid var(--border-2)",
+            backgroundColor: "var(--glass-bg)",
+            "--lg-blur": "24px",
             boxShadow: "0 24px 60px rgba(0,0,0,0.4)",
             overflow: "hidden",
             // Disable text selection while dragging/resizing to avoid accidental highlights
             userSelect: isDraggingChat || isResizingChat ? "none" : "auto",
-          }}
+          } as CSSProperties}
         >
           {/* Title bar — mousedown here starts a drag */}
           <div
@@ -601,15 +609,12 @@ export function AnimatedHeader({
               {/* <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 10, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>8*/}
             </div>
             {/* stopPropagation prevents the close button click from also starting a drag */}
-            <button
+            <Button
+              icon={<X className="w-4 h-4" />}
               onMouseDown={e => e.stopPropagation()}
               onClick={() => setIsChatOpen(false)}
-              className="nav-item"
-              style={{ padding: "4px 6px", cursor: "pointer" }}
               aria-label="Close chat"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            />
           </div>
           {/* Chat body — flex: 1 so it fills remaining height; minHeight: 0 prevents flex overflow */}
           <div style={{ flex: 1, overflow: "hidden", padding: "16px 18px", minHeight: 0 }}>
@@ -630,7 +635,7 @@ export function AnimatedHeader({
               borderBottomRightRadius: 20,
             }}
           />
-        </div>
+        </Glass>
       )}
 
       {/* ── Desktop: sticky top header ── */}
@@ -648,30 +653,32 @@ export function AnimatedHeader({
         >
           <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", height: "100%", padding: "0 32px" }}>
             {/* ── Left pill: wordmark ── */}
-            {/* Gains a glass background + border when the user scrolls */}
-            {/* The Link *is* the pill (not just the text), so the iPad pointer's
-                platter takes the pill's shape and the whole pill is clickable */}
-            <Link href="/" style={{
-              textDecoration: "none",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              padding: "8px 12px",
-              borderRadius: "20px",
-              border: isHighContrast ? "2px solid var(--text)" : isScrolled ? "1px solid rgba(255,255,255,0.18)" : "1px solid transparent",
-              background: isHighContrast ? "var(--bg)" : isScrolled ? "var(--pill-bg-scrolled)" : "transparent",
-              backdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              WebkitBackdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              boxShadow: isHighContrast ? "none" : isScrolled ? "0 2px 20px rgba(0,0,0,0.2)" : "none",
-              transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
-            }}>
-              <span className="nav-logo">Richard Li</span>
-            </Link>
+            {/* A Glisse <Glass> pill that only shows its glass once you scroll:
+                data-resting hides it at the top of the page (globals.css). The
+                <Glass> stays mounted either way, so nothing inside re-renders from
+                scratch when you cross the scroll threshold. High contrast is handled
+                by the html.hc rules in globals.css. */}
+            <Glass data-resting={isScrolled ? undefined : ""} style={{ borderRadius: 20 }}>
+              {/* The Link fills the pill (not just the text), so the iPad pointer's
+                  platter takes the pill's shape and the whole pill is clickable */}
+              <Link href="/" style={{
+                textDecoration: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "8px 12px",
+                borderRadius: "20px",
+              }}>
+                <span className="nav-logo">Richard Li</span>
+              </Link>
+            </Glass>
 
             {/* ── Right pill: nav links + icon buttons + toggles ── */}
             {/* Desktop nav is hardcoded (Home, Work, Transit) — it doesn't use getNavItems() */}
             {/* <nav>: marks these as the site navigation for screen readers and AI agents */}
             <nav aria-label="Site">
+            {/* Same scroll-in Glisse glass as the wordmark pill */}
+            <Glass data-resting={isScrolled ? undefined : ""} style={{ borderRadius: 20 }}>
             <ul style={{
               display: "flex",
               alignItems: "center",
@@ -679,13 +686,6 @@ export function AnimatedHeader({
               listStyle: "none",
               margin: 0,
               padding: "8px 12px",
-              borderRadius: "20px",
-              border: isHighContrast ? "2px solid var(--text)" : isScrolled ? "1px solid rgba(255,255,255,0.18)" : "1px solid transparent",
-              background: isHighContrast ? "var(--bg)" : isScrolled ? "var(--pill-bg-scrolled)" : "transparent",
-              backdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              WebkitBackdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              boxShadow: isHighContrast ? "none" : isScrolled ? "0 2px 20px rgba(0,0,0,0.2)" : "none",
-              transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
             }}>
               {[
                 { href: "/", label: "Home" },
@@ -763,6 +763,7 @@ export function AnimatedHeader({
                 </>
               )}
             </ul>
+            </Glass>
             </nav>
           </div>
         </header>

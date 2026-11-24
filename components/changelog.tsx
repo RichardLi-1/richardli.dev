@@ -1,7 +1,9 @@
 "use client"
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { X, ChevronDown, Info } from "lucide-react"
+import { X, ChevronDown, Info, Check } from "lucide-react"
+// Glisse liquid-glass components (experimental, see components/animated-header.tsx)
+import { Button, Menu } from "glisse"
 
 interface ChangeItem {
   text: string
@@ -138,29 +140,19 @@ export const entries: ChangelogEntry[] = [
 
 export function Changelog({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
-  // menuRef lets us detect clicks outside the dropdown to close it.
-  const menuRef = useRef<HTMLDivElement>(null)
+  // The version picker is a Glisse <Menu> (below), which tracks its own open
+  // state and closes itself on an outside click, so no menuOpen state here.
   const entry = entries[index]
 
   // Close the whole modal on Escape key press — standard accessible modal behaviour.
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    // defaultPrevented: the Glisse version menu calls preventDefault() when Escape
+    // closes it, so that first Escape only closes the menu, not the whole modal.
+    // 📖 Learn: event.defaultPrevented, event bubbling (window hears it last)
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) onClose() }
     window.addEventListener("keydown", handler)
     return () => window.removeEventListener("keydown", handler)
   }, [onClose])
-
-  // Close the version dropdown when the user clicks anywhere outside it.
-  // The effect only attaches when the menu is open to avoid an always-on listener.
-  useEffect(() => {
-    if (!menuOpen) return
-    const handler = (e: MouseEvent) => {
-      // `contains` checks if the click target is inside the menuRef element.
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    document.addEventListener("mousedown", handler)
-    return () => document.removeEventListener("mousedown", handler)
-  }, [menuOpen])
 
   // createPortal renders the modal into document.body instead of its parent DOM
   // node. This sidesteps z-index stacking context issues — the modal will always
@@ -201,25 +193,20 @@ export function Changelog({ onClose }: { onClose: () => void }) {
           borderBottom: "1px solid var(--border-2)",
           position: "relative",
         }}>
-          {/* Left: arrow menu + date */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6, position: "relative" }} ref={menuRef}>
-            <button
-              onClick={() => setMenuOpen(v => !v)}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                width: 26, height: 26, borderRadius: "50%",
-                background: menuOpen ? "var(--surface-hover)" : "var(--surface)",
-                border: "1px solid var(--border-2)",
-                color: "var(--text-3)", cursor: "pointer",
-                transition: "background 0.15s, color 0.15s",
-                flexShrink: 0,
-              }}
-              onMouseEnter={e => { e.currentTarget.style.color = "var(--text)"; e.currentTarget.style.background = "var(--surface-hover)" }}
-              onMouseLeave={e => { if (!menuOpen) { e.currentTarget.style.color = "var(--text-3)"; e.currentTarget.style.background = "var(--surface)" } }}
-              title="Browse changelogs"
-            >
-              <ChevronDown style={{ width: 13, height: 13 }} />
-            </button>
+          {/* Left: version menu + date */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, position: "relative" }}>
+            {/* A Glisse <Menu>: a glass circle that opens a glass list. It has no
+                "selected item" option, so a check icon marks the changelog on screen. */}
+            <Menu
+              aria-label="Browse changelogs"
+              icon={<ChevronDown style={{ width: 16, height: 16 }} />}
+              align="start"
+              items={entries.map((e, i) => ({
+                label: e.date,
+                icon: i === index ? <Check style={{ width: 14, height: 14 }} /> : undefined,
+                onSelect: () => setIndex(i),
+              }))}
+            />
 
             <span style={{
               fontFamily: "'Toronto Subway', sans-serif",
@@ -228,64 +215,10 @@ export function Changelog({ onClose }: { onClose: () => void }) {
             }}>
               {entry.date} Changelog
             </span>
-
-            {/* Dropdown menu */}
-            {menuOpen && (
-              <div style={{
-                position: "absolute",
-                top: "calc(100% + 8px)",
-                left: 0,
-                background: "var(--card-bg)",
-                border: "1px solid var(--border-2)",
-                borderRadius: 14,
-                overflow: "hidden",
-                minWidth: 180,
-                zIndex: 10,
-                boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
-                animation: "dropdownEnter 0.18s ease",
-              }}>
-                {entries.map((e, i) => (
-                  <button
-                    key={e.date}
-                    onClick={() => { setIndex(i); setMenuOpen(false) }}
-                    style={{
-                      display: "block", width: "100%", textAlign: "left",
-                      padding: "10px 16px",
-                      background: i === index ? "var(--surface)" : "transparent",
-                      border: "none", cursor: "pointer",
-                      fontFamily: "'Toronto Subway', sans-serif",
-                      fontSize: 13, letterSpacing: "0.03em",
-                      color: i === index ? "var(--text)" : "var(--text-3)",
-                      transition: "background 0.12s, color 0.12s",
-                      borderBottom: i < entries.length - 1 ? "1px solid var(--border-2)" : "none",
-                    }}
-                    // Hover background comes from the iPad cursor's platter; only the text colour changes here
-                    onMouseEnter={ev => { ev.currentTarget.style.color = "var(--text)" }}
-                    onMouseLeave={ev => { ev.currentTarget.style.color = i === index ? "var(--text)" : "var(--text-3)" }}
-                  >
-                    {e.date}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Right: close */}
-          <button
-            onClick={onClose}
-            style={{
-              display: "flex", alignItems: "center", justifyContent: "center",
-              width: 26, height: 26, borderRadius: "50%",
-              background: "var(--surface)", border: "1px solid var(--border-2)",
-              color: "var(--text-3)", cursor: "pointer",
-              transition: "color 0.15s, background 0.15s",
-              flexShrink: 0,
-            }}
-            onMouseEnter={e => { e.currentTarget.style.background = "var(--surface-hover)"; e.currentTarget.style.color = "var(--text)" }}
-            onMouseLeave={e => { e.currentTarget.style.background = "var(--surface)"; e.currentTarget.style.color = "var(--text-3)" }}
-          >
-            <X style={{ width: 13, height: 13 }} />
-          </button>
+          {/* Right: close, a Glisse glass circle */}
+          <Button icon={<X style={{ width: 16, height: 16 }} />} onClick={onClose} aria-label="Close changelog" />
         </div>
 
         {/* Media */}

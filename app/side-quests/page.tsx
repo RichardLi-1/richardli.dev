@@ -1,5 +1,8 @@
 "use client"
 import { useState, useEffect, useRef } from "react"
+import type { CSSProperties } from "react"
+// Glisse liquid-glass segmented control (experimental, see components/animated-header.tsx)
+import { SegmentedControl } from "glisse"
 import Matter from "matter-js" // 2D rigid-body physics — powers the Popup view collisions
 import { AnimatedPage } from "@/components/animated-page"
 import { AnimatedHeader } from "@/components/animated-header"
@@ -307,34 +310,26 @@ export default function SideQuestsPage() {
             </p>
           </section>
 
-          {/* ── View switcher ── one view renders at a time */}
-          <div style={{ display: "flex", gap: 6, padding: "40px var(--page-gutter) 0" }}>
-            {VIEW_OPTIONS.map((opt) => {
-              const active = view === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setView(opt.id)}
-                  style={{
-                    fontFamily: "'Toronto Subway', sans-serif",
-                    fontSize: 11,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.08em",
-                    padding: "7px 14px",
-                    borderRadius: 999,
-                    cursor: "pointer",
-                    // Active pill = card surface; inactive = ghost
-                    background: active ? "var(--card-bg)" : "transparent",
-                    border: `1px solid ${active ? "var(--border-2)" : "transparent"}`,
-                    color: active ? "var(--text)" : "var(--text-4)",
-                    transition: "color 0.2s ease, background 0.2s ease",
-                  }}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
+          {/* ── View switcher ── one view renders at a time.
+              A Glisse <SegmentedControl>: a glass track whose thumb springs to the
+              chosen view and lifts into a lens while you drag it. --lg-tab-width widens
+              each segment from Glisse's 84px so "POPUP VIEW" fits. */}
+          <div style={{ padding: "40px var(--page-gutter) 0" }}>
+            <SegmentedControl
+              aria-label="Side quests view"
+              items={VIEW_OPTIONS.map((opt) => ({
+                value: opt.id,
+                label: (
+                  <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    {opt.label}
+                  </span>
+                ),
+              }))}
+              value={view}
+              // Glisse hands back a plain string; it can only be one of VIEW_OPTIONS' ids
+              onValueChange={(value) => setView(value as ViewId)}
+              style={{ "--lg-tab-width": "104px" } as CSSProperties} // cast: CSS variables aren't in React's style type
+            />
           </div>
 
           {/* ── List view ── */}

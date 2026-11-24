@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { launchApp, type BannerHint } from "@/components/app-launch"
 import { withOutboundParams } from "@/lib/outbound-links"
 import { ExternalLink, Github } from "lucide-react"
+// Glisse's liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { ResponsiveHeader } from "@/components/responsiveheader"
@@ -327,16 +329,16 @@ export default function PersonalWebsite() {
                             )}
                           </div>
                         </div>
-                        {/* Hover-only buttons in the top-right corner: GitHub (if the project has a
-                            repo) then "Try it out" (if it has an external link). They share one flex
-                            row instead of each being absolutely positioned, so the GitHub box always
-                            sits right next to the text button, however wide that text renders.
-                            The row's default align-items: stretch gives both boxes the same height.
-                            📖 Learn: flexbox align-items: stretch */}
+                        {/* Hover-only Glisse glass buttons in the top-right corner: GitHub (if the
+                            project has a repo) then "Try it out" (if it has an external link). They
+                            share one flex row so the GitHub button always sits right next to the
+                            text button. Every Glisse button is 40px tall and an icon-only one is a
+                            40px circle, so the two line up without any size maths. */}
                         {hoveredId === project.id && (githubLink || (externalLink && !externalOnly)) && (
                           <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6 }}>
                             {githubLink && (
-                              <button
+                              <Button
+                                icon={<Github style={{ width: 16, height: 16 }} />}
                                 // stopPropagation prevents the card's Link from also navigating
                                 onClick={e => {
                                   e.preventDefault()
@@ -352,23 +354,10 @@ export default function PersonalWebsite() {
                                 }}
                                 // Icon-only button, so screen readers need a text label
                                 aria-label={`${project.title} on GitHub`}
-                                className="liquid-glass-pill squircle"
-                                style={{
-                                  display: "flex", alignItems: "center", justifyContent: "center",
-                                  // A 38px square, the same height as the "Click here to use!" box:
-                                  // 24px line (16px font × Tailwind's 1.5 line-height) + 6px padding
-                                  // top and bottom + 1px border top and bottom. Change both together.
-                                  width: 38, height: 38,
-                                  padding: 0,
-                                  borderRadius: 10,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                <Github style={{ width: 16, height: 16 }} />
-                              </button>
+                              />
                             )}
                             {externalLink && !externalOnly && (
-                              <button
+                              <Button
                                 // stopPropagation prevents the card's Link from also navigating
                                 onClick={e => {
                                   e.preventDefault()
@@ -384,19 +373,11 @@ export default function PersonalWebsite() {
                                   // (UTM params) and ?m if they opted out of tracking (lib/outbound-links.ts)
                                   window.open(withOutboundParams(externalLink), "_blank", "noopener,noreferrer")
                                 }}
-                                className="liquid-glass-pill squircle"
-                                style={{
-                                  display: "flex", alignItems: "center", gap: 6,
-                                  padding: "6px 14px",
-                                  borderRadius: 10,
-                                  cursor: "pointer",
-                                  whiteSpace: "nowrap",
-                                }}
-                                // Hover feedback comes from the iPad pointer's highlight effect (components/ipad-cursor.tsx)
+                                style={{ whiteSpace: "nowrap" }}
                               >
                                 <span style={{ fontSize: 16, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
                                 <ExternalLink style={{ width: 12, height: 12, opacity: 0.65 }} />
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )}

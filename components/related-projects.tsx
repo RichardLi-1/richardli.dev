@@ -2,6 +2,8 @@
 import { useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { mainProjects } from "@/components/mainProjects"
+// Glisse liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 
 export function RelatedProjects({ currentId }: { currentId: string }) {
   const router = useRouter()
@@ -31,29 +33,18 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
 
   return (
     <div style={{ marginTop: 48 }}>
-      <button
+      {/* A Glisse glass button (background, hover and cursor come from Glisse).
+          The style only reshapes it from Glisse's 40px capsule into this 60px pill.
+          No cornerShape: squircle here: Glisse bends light along plain rounded
+          corners, so a squircle outline wouldn't match its refraction edge. */}
+      <Button
         onClick={() => router.push(`/${next.id}`)}
         aria-label={`Go to ${next.title}`}
         style={{
-          background: "var(--surface)",
-          border: "none",
-          cursor: "pointer",
-          transition: "background 0.15s",
-          display: "inline-flex",
-          alignItems: "center",
           gap: 12,
-          // Asymmetric padding: more on the left (where text sits) than the right
-          // (where the thumbnail sits flush-ish inside the pill).
-          padding: "6px 6px 6px 6px",
+          padding: 6,
           borderRadius: 16,
-          cornerShape: "squircle",
           height: 60,
-        } as React.CSSProperties}
-        onMouseEnter={e => {
-          e.currentTarget.style.background = "var(--surface-hover)"
-        }}
-        onMouseLeave={e => {
-          e.currentTarget.style.background = "var(--surface)"
         }}
       >
         {/* Arrow circle */}
@@ -116,7 +107,7 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
             />
           )}
         </span>
-      </button>
+      </Button>
     </div>
   )
 }
