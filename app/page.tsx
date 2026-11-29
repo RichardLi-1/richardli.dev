@@ -19,31 +19,34 @@ import posthog from "posthog-js"
 import { AmdAtmosphere } from "@/components/amd-atmosphere"
 
 const activities = [
-  "reading about inference engineering",
-  "somewhere on the ttc",
-  "reading context engineering research",
-  "listening to bollywood music",
-  "cooking new steak recipes",
-  "drinking molly tea",
+  "how llm inference is optimized",
+  "the ttc",
+  "context engineering",
+  "bollywood music",
+  "new steak recipes",
+  "molly tea",
   "flibbertigibbeting with claude",
-  "reading the ISO 25012 standard",
+  "the ISO 25012 standard",
 ]
 
+// The logos show at 18px, so these point at 64px WebP copies (sharp for 3x phone
+// screens) rather than the full-size originals, which other pages still use.
+// 📖 Learn: WebP, device pixel ratio
 const currently = [
-  { image: "/logos/AMD_BIG.D.png", text: "Applied AI/ML Engineering @ AMD" },
-  { image: "/logos/hack-the-north.png", text: "Transportation @ Hack the North" },
-  { image: "/logos/waterloo.png", text: "Systems Design Engineering @ UWaterloo" },
+  { image: "/logos/AMD_BIG.D-64.webp", text: "Applied AI/ML Engineering @ AMD" },
+  { image: "/logos/hack-the-north-64.webp", text: "Transportation @ Hack the North" },
+  { image: "/logos/waterloo-64.webp", text: "Systems Design Engineering @ UWaterloo" },
 ]
 
 const currently_more = [
-  { image: "/logos/safuture.png", text: "Organizer @ Canadian Undergraduate Tech Conference" },
-  { image: "/logos/hack-the-north.png", text: "Events @ Institute of Transport Engineers UW" },
+  { image: "/logos/safuture-64.webp", text: "Organizer @ Canadian Undergraduate Tech Conference" },
+  { image: "/logos/hack-the-north-64.webp", text: "Events @ Institute of Transport Engineers UW" },
 ]
 
 const previously = [
-  { image: "/logos/safuture.png", text: "Engineering @ SaFuture Inc." },
-  { image: "/logos/formulatech-hacks.jpeg", text: "Full-Stack Developer @ FormulaTech Hacks" },
-  { image: "/images/projects/cec/logo.webp", text: "Software Engineer @ Career Education Council" },
+  { image: "/logos/safuture-64.webp", text: "Engineering @ SaFuture Inc." },
+  { image: "/logos/formulatech-hacks-64.webp", text: "Full-Stack Developer @ FormulaTech Hacks" },
+  { image: "/images/projects/cec/logo-64.webp", text: "Software Engineer @ Career Education Council" },
 ]
 
 export default function PersonalWebsite() {
@@ -157,7 +160,7 @@ export default function PersonalWebsite() {
                 Richard Li is a software engineer and full-time public transit enthusiast.<mark className="hero-highlight"></mark>
               </h1>
               <p style={{ fontSize: 16, color: "var(--text-2)", letterSpacing: "0.02em" }}>
-                Lately, you'll find him —{" "}
+                Lately, you'll find him obsessed with —{" "}
                 <span
                   key={activityIndex}
                   style={{
