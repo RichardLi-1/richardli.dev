@@ -145,7 +145,7 @@ const EXPERIMENTS: Experiment[] = [
     title: "Bike Parking Alliance of Toronto Website (recently redesigned!)",
     image: "/images/projects/experiments/bpat-site.jpg",
     //description: "A virtual father Chrome extension you never knew you needed",
-    link: "https://bpat.ca/", // internal link: opens the existing case study page
+    link: "/bpat", // internal link: opens the BPAT write-up (app/bpat), which links out to bpat.ca
   },
   {
     title: "End-to-end UX for defense manufacturers at SalesPatriot (YC W25)",
