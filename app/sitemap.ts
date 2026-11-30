@@ -16,6 +16,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/chat`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 },
     { url: `${baseUrl}/transit/photography`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     { url: `${baseUrl}/transit/hypo-maps`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 },
+    // Not in mainProjects (so not picked up below), but public: the BPAT write-up
+    { url: `${baseUrl}/bpat`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.7 },
   ]
 
   // Project pages — only include non-hidden projects so crawlers don't hit
