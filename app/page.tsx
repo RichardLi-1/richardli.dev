@@ -33,8 +33,10 @@ const activities = [
 // screens) rather than the full-size originals, which other pages still use.
 // 📖 Learn: WebP, device pixel ratio
 const currently = [
-  { image: "/logos/AMD_BIG.D-64.webp", text: "Applied AI/ML Engineering @ AMD" },
-  { image: "/logos/hack-the-north-64.webp", text: "Transportation @ Hack the North" },
+  // iconSize: AMD's mark is a solid square, and a square looks ~27% bigger than a circle
+  // in the same box (a circle only covers π/4 of it). 16 ≈ 18 × √(π/4) gives it the same
+  // area as the round 18px logos. 📖 Learn: optical sizing
+  { image: "/logos/AMD_BIG.D-64.webp", text: "Applied AI/ML Engineering @ AMD", iconSize: 16 },
   { image: "/logos/waterloo-64.webp", text: "Systems Design Engineering @ UWaterloo" },
 ]
 
@@ -44,9 +46,8 @@ const currently_more = [
 ]
 
 const previously = [
+  { image: "/logos/hack-the-north-64.webp", text: "Transportation @ Hack the North" },
   { image: "/logos/safuture-64.webp", text: "Engineering @ SaFuture Inc." },
-  { image: "/logos/formulatech-hacks-64.webp", text: "Full-Stack Developer @ FormulaTech Hacks" },
-  { image: "/images/projects/cec/logo-64.webp", text: "Software Engineer @ Career Education Council" },
 ]
 
 export default function PersonalWebsite() {
@@ -143,13 +144,23 @@ export default function PersonalWebsite() {
 
         <main ref={mainRef} style={{
           margin: "0 auto",
-          padding: isMobile ? "16px var(--page-gutter) 0" : "80px 40px 0",
+          padding: isMobile ? "16px var(--page-gutter) 0" : "56px 40px 0",
         }}>
 
-          {/* ────────────────────── Hero ────────────────────── */}
+          {/* ──────────── Hero (left) + Currently / Previously (right) ────────────
+              Experimental: side by side on wide screens (xl = 1280px+), stacked below that.
+              Why xl and not lg (1024px): browser zoom shrinks the CSS width, and at 1280 a
+              typical 1440-1512px laptop stacks at 125% zoom instead of only at 150%, before
+              the lists start crowding the heading.
+              Responsive Tailwind classes instead of `isMobile`: isMobile is false until after
+              hydration, so a JS check would flash the side-by-side layout on phones.
+              Grid columns: the hero gets up to 700px, the lists get exactly their own width
+              (max-content, so they never wrap), and justify-between pushes the lists to the
+              right edge. xl:items-start lines up the tops of the heading and the lists.
+              📖 Learn: CSS grid minmax(), max-content, Tailwind arbitrary values, browser zoom vs CSS px */}
+          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,700px)_max-content] xl:justify-between xl:items-start xl:gap-12">
           <StaggeredContent delay={0}>
             <section style={{
-              marginBottom: isMobile? 36 : 64,
                maxWidth: 700,
               // Mobile feed: the hero is the first snap stop. The huge scroll margin
               // asks to snap *above* the page top, which the browser clamps to 0,
@@ -175,20 +186,44 @@ export default function PersonalWebsite() {
             </section>
           </StaggeredContent>
 
-          {/* ────────────────────── Currently / Previously ────────────────────── */}
+          {/* ────────────────────── Currently / Previously ──────────────────────
+              1 column on phones, 2 side by side on tablets (md), then back to 1 column
+              (Currently above Previously) on xl, where the hero takes the left side.
+              On xl it's also nudged down 11px so the top of "CURRENTLY" lines up with the
+              top of the heading's capital letters.
+              Why 11px: boxes line up, but each font leaves space above its capitals.
+              From the font files' metrics: heading (SFCamera 56px, line-height 1.2) capitals
+              start 16.2px below its box top; the label (Toronto Subway 11px, line-height 1.5)
+              starts 4.8px below. 16.2 - 4.8 ≈ 11. The heading is always 56px on xl (its clamp
+              maxes out), so the number holds; recompute it if either font size changes.
+              📖 Learn: font metrics (ascender, cap height), half-leading, CSS text-box-trim */}
           <StaggeredContent delay={100}>
-            <section style={{
-              display: "grid",
-              gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
-              gap: isMobile ? 32 : 48,
-              marginBottom: isMobile ? 36 : 64,
-            }}>
+            <section className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12 xl:grid-cols-1 xl:gap-8 xl:mt-[11px]">
               <div>
-                <p className="section-label" style={{ marginBottom: 14 }}>Currently</p>
+                <p className="section-label" style={{ marginBottom: 8 }}>Currently</p>
                 <ul style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {currently.map(item => (
                     <li key={item.text} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--text-2)", listStyle: "none" }}>
-                      <img src={item.image} alt="" width={18} height={18} className={item.image.includes("AMD") ? "invert-on-light" : undefined} style={{ maxHeight: 18, maxWidth: 18, borderRadius: "0%", objectFit: "cover" }} />
+                      <img
+                        src={item.image}
+                        alt=""
+                        width={item.iconSize ?? 18}
+                        height={item.iconSize ?? 18}
+                        className={item.image.includes("AMD") ? "invert-on-light" : undefined}
+                        style={{
+                          maxHeight: 18, maxWidth: 18, borderRadius: "0%", objectFit: "cover",
+                          // A smaller icon still takes an 18px slot, so its text lines up with the other rows
+                          margin: (18 - (item.iconSize ?? 18)) / 2,
+                          // Optical centring: flex centres the text's line box, but Toronto Subway sits
+                          // low in that box (tall ascender 941 vs short descender 205 units), so its
+                          // letters' middle is 0.4px (capitals) to 2px (lowercase) below the logo's.
+                          // Moving the logo down 1.5px splits the difference. `top` with
+                          // position: relative moves it visually without changing the layout.
+                          // 📖 Learn: font ascender/descender, position: relative offsets
+                          position: "relative",
+                          top: 1.5,
+                        }}
+                      />
                       {item.text}
                     </li>
                   ))}
@@ -198,11 +233,12 @@ export default function PersonalWebsite() {
                   until after hydration, so a JS check would flash this section on phones.
                   📖 Learn: hydration, Tailwind responsive prefixes */}
               <div className="hidden md:block">
-                <p className="section-label" style={{ marginBottom: 14 }}>Previously</p>
+                <p className="section-label" style={{ marginBottom: 8 }}>Previously</p>
                 <ul style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {previously.map(item => (
                     <li key={item.text} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--text-2)", listStyle: "none" }}>
-                      <img src={item.image} alt="" style={{ maxHeight: 18, maxWidth: 18, borderRadius: "50%" }} />
+                      {/* top: 1.5 = same optical centring as the Currently logos above */}
+                      <img src={item.image} alt="" style={{ maxHeight: 18, maxWidth: 18, borderRadius: "50%", position: "relative", top: 1.5 }} />
                       {item.text}
                     </li>
                   ))}
@@ -210,6 +246,7 @@ export default function PersonalWebsite() {
               </div>
             </section>
           </StaggeredContent>
+          </div>
 
           {/* ── Projects ── */}
           <StaggeredContent delay={200}>
