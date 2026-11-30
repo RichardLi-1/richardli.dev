@@ -32,6 +32,8 @@ const SCREENSHOT = "/images/projects/experiments/bpat-site.jpg" // also the /exp
 // The bike racks from SCREENSHOT, cropped (cwebp -crop 830 160 770 702) to leave out
 // the site's own headline and nav, which showed through behind this page's title
 const HERO_BACKDROP = "/images/projects/bpat/hero-backdrop.webp"
+// Copied from the bpat repo (apps/cyclic/assets/logo.svg) so it ships with this site
+const CYCLIC_LOGO = "/images/projects/bpat/cyclic-logo.svg"
 
 // Shown in the hero and repeated in the Key Results box
 const STATS: Stat[] = [
@@ -138,6 +140,16 @@ export default function BPATPage() {
             <p>
               As Hafeez (BPAT&apos;s founder) sent me requests, I figured that this could be fully automated
               using a WhatsApp integration, similar to the Devin integration on Slack.
+            </p>
+            {/* A <p> (not a <div>) so it gets the same line-length cap as the other paragraphs.
+                flex + items-center vertically centres the line of text on the logo.
+                📖 Learn: flexbox align-items */}
+            <p className="flex items-center gap-4">
+              <img src={CYCLIC_LOGO} alt="Cyclic logo" width={48} height={48} className="shrink-0" />
+              <span>
+                I named the agent{" "}
+                <strong style={{ color: "var(--text)", fontWeight: 500 }}>Cyclic</strong>.
+              </span>
             </p>
           </section>
 
