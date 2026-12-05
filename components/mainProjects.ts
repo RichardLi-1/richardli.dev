@@ -69,7 +69,7 @@ export const mainProjects = [
     banner: { aspect: 16 / 9, top: { mobile: 128, desktop: 212 } },
     title: "Bo!nk",
     year: "2021",
-    description: "Windows Vista Inkball reloaded, physics-based game published on the App Store",
+    description: "Windows Vista Inkball reloaded, physics game published on the App Store",
     image: "/images/projects/boink/hero_new.png",//"https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-OFGQDkrP2BvNmhLieOxExwEZBsCGcq.png",
     logo: "/images/projects/boink/logo.webp",
     tags: ["iOS", "Swift", "Game Development"],
