@@ -154,11 +154,17 @@ export default function PersonalWebsite() {
               the lists start crowding the heading.
               Responsive Tailwind classes instead of `isMobile`: isMobile is false until after
               hydration, so a JS check would flash the side-by-side layout on phones.
-              Grid columns: the hero gets up to 700px, the lists get exactly their own width
-              (max-content, so they never wrap), and justify-between pushes the lists to the
-              right edge. xl:items-start lines up the tops of the heading and the lists.
-              📖 Learn: CSS grid minmax(), max-content, Tailwind arbitrary values, browser zoom vs CSS px */}
-          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,700px)_max-content] xl:justify-between xl:items-start xl:gap-12">
+              Grid columns: on xl this row uses the same 12-column grid as the Cmd+G overlay
+              (components/swiss-grid.tsx: 12 equal columns, 16px gaps, inside the same 40px side
+              padding as <main>), so both blocks sit on real column lines. The hero takes
+              columns 1-7 (still capped at 700px by its maxWidth) and the lists start at column 9,
+              leaving column 8 empty as breathing room. This replaced justify-between, which
+              pushed the lists to the far right edge and looked detached on wide screens.
+              xl:items-start lines up the tops of the heading and the lists.
+              📖 Learn: CSS grid-column (col-start / col-span), browser zoom vs CSS px */}
+          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-12 xl:gap-x-4 xl:items-start">
+          {/* Wrapper divs hold the column classes because StaggeredContent doesn't take a className */}
+          <div className="xl:col-span-7">
           <StaggeredContent delay={0}>
             <section style={{
                maxWidth: 700,
@@ -185,6 +191,7 @@ export default function PersonalWebsite() {
               </p>
             </section>
           </StaggeredContent>
+          </div>
 
           {/* ────────────────────── Currently / Previously ──────────────────────
               1 column on phones, 2 side by side on tablets (md), then back to 1 column
@@ -197,6 +204,7 @@ export default function PersonalWebsite() {
               starts 4.8px below. 16.2 - 4.8 ≈ 11. The heading is always 56px on xl (its clamp
               maxes out), so the number holds; recompute it if either font size changes.
               📖 Learn: font metrics (ascender, cap height), half-leading, CSS text-box-trim */}
+          <div className="xl:col-start-9 xl:col-span-4">
           <StaggeredContent delay={100}>
             <section className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12 xl:grid-cols-1 xl:gap-8 xl:mt-[11px]">
               <div>
@@ -246,6 +254,7 @@ export default function PersonalWebsite() {
               </div>
             </section>
           </StaggeredContent>
+          </div>
           </div>
 
           {/* ── Projects ── */}
