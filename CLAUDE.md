@@ -206,12 +206,17 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/projects/[id]` | `app/projects/[id]/page.tsx` |
 | `/chat` | `app/chat/page.tsx` |
 | `/contact` | retired: redirects to `/` (`app/_contact/page.tsx` kept, not routed) |
+| `/about` | retired 2026-11-30: `/about` and `/about/functions` redirect to `/` (`app/_about/` kept, not routed). To restore, rename back to `app/about`, remove the redirect in `next.config.mjs`, and re-add it to `app/sitemap.ts` and `SITE_PAGES` in `lib/agent.ts` |
 | `/resume` | `app/resume/page.tsx` |
 | `/transit/photography` | `app/transit/photography/page.tsx` |
 | `/transit/fanning` | `app/transit/fanning/page.tsx` |
 | `/transit/hypo-maps` | `app/transit/hypo-maps/page.tsx` |
 | `/more` | `app/more/page.tsx` |
 | `/more/functions` | `app/more/functions/page.tsx` |
+| `/writing` | `app/writing/page.tsx` (list), `app/writing/[slug]/page.tsx` (post from `content/writing/<slug>.md`) |
+
+### /writing is people-only
+Not linked from anywhere on the site (the hidden link at the bottom of `/experiments` was removed 2026-11-25); reached only by typing the URL. Never add writing posts to the chatbot (`lib/chunks.json`, `SITE_PAGES`, system prompt), the sitemap or `llms.txt`. Bots are kept out by `app/robots.ts` (Disallow), `middleware.ts` (404 for bot user-agents), and `app/writing/layout.tsx` (noindex + `data-agent-ignore`).
 
 ## Coding Conventions
 - Prefer editing existing files over creating new ones
