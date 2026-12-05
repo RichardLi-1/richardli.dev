@@ -76,6 +76,9 @@ const PAGE_TIMEOUT_MS = 4000 // give up waiting for a slow page and get out of t
 const SKELETON_FADE_MS = 150 // skeleton fade-in
 const JANK_WATCH_MS = 200 // watch this long for a struggling device...
 const JANK_FRAME_MS = 34 //   ...and bail if frames average slower than this (~30fps)
+const SLOW_NETWORK_MS = 500 // skip the animation if recent downloads take longer than this to start arriving
+const NETWORK_SAMPLE_SIZE = 10 // look at this many of the most recent downloads...
+const MIN_NETWORK_SAMPLES = 3 //  ...and only judge once there are at least this many
 
 interface Rect {
   x: number
@@ -90,7 +93,7 @@ function shouldAnimate(): boolean {
 
   // Network Information + Device Memory APIs are Chromium-only; Safari and
   // Firefox leave them undefined, so these checks simply don't apply there
-  // (the runtime frame check below still does).
+  // (isNetworkSlow and the runtime frame check below still do).
   // 📖 Learn: navigator.connection (saveData, effectiveType), navigator.deviceMemory
   const nav = navigator as Navigator & {
     connection?: { saveData?: boolean; effectiveType?: string }
@@ -102,7 +105,47 @@ function shouldAnimate(): boolean {
   if (nav.deviceMemory !== undefined && nav.deviceMemory < 4) return false // in GB
   if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) return false
 
+  if (isNetworkSlow()) return false
+
   return true
+}
+
+/**
+ * Measures how slow the connection is right now, in every browser (including
+ * iPhones, which don't have navigator.connection), using the timings the
+ * browser already records for each file this visit downloaded.
+ *
+ * For each download, requestStart → responseStart ("time to first byte") is
+ * roughly one round trip to the server, the delay that makes navigating feel slow.
+ * Uses the median of the most recent ones, so a single stuck image can't cancel
+ * the animation on a good connection.
+ *
+ * Doesn't catch low bandwidth on its own (quick first byte, slow download).
+ * 📖 Learn: Resource Timing API (performance.getEntriesByType), median vs mean
+ */
+function isNetworkSlow(): boolean {
+  const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+
+  const waits: number[] = []
+  for (const entry of entries) {
+    // Served from the browser cache: no network trip, so it would make the
+    // connection look faster than it is. (Older Safari doesn't report
+    // transferSize; then nothing is skipped and we just lean towards "fast".)
+    if (entry.transferSize === 0) continue
+    // Files from other sites hide their timings (reported as 0) unless that
+    // site opts in with a Timing-Allow-Origin header
+    if (entry.requestStart === 0 || entry.responseStart === 0) continue
+    waits.push(entry.responseStart - entry.requestStart)
+  }
+
+  // Entries come oldest first, so the last few are the freshest reading
+  const recent = waits.slice(-NETWORK_SAMPLE_SIZE)
+  // Too little evidence (e.g. everything came from cache): assume it's fine and animate
+  if (recent.length < MIN_NETWORK_SAMPLES) return false
+
+  recent.sort((a, b) => a - b) // numbers need a compare function; the default sort compares them as text
+  const median = recent[Math.floor(recent.length / 2)]
+  return median > SLOW_NETWORK_MS
 }
 
 // ── Spring baking ────────────────────────────────────────────────────────────

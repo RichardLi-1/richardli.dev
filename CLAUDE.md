@@ -206,6 +206,7 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/projects/[id]` | `app/projects/[id]/page.tsx` |
 | `/chat` | `app/chat/page.tsx` |
 | `/contact` | retired: redirects to `/` (`app/_contact/page.tsx` kept, not routed) |
+| `/about` | retired 2026-11-30: `/about` and `/about/functions` redirect to `/` (`app/_about/` kept, not routed). To restore, rename back to `app/about`, remove the redirect in `next.config.mjs`, and re-add it to `app/sitemap.ts` and `SITE_PAGES` in `lib/agent.ts` |
 | `/resume` | `app/resume/page.tsx` |
 | `/transit/photography` | `app/transit/photography/page.tsx` |
 | `/transit/fanning` | `app/transit/fanning/page.tsx` |

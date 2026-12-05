@@ -86,7 +86,7 @@ export default function BPATPage() {
               <ShareButtons title="Modernizing Engineering at BPAT" />
               <SidebarField label="Category">Blog</SidebarField>
               <SidebarField label="Organization">Bike Parking Alliance of Toronto</SidebarField>
-              <SidebarField label="Role">Web developer</SidebarField>
+              <SidebarField label="Role">Head of software engineering</SidebarField>
               <SidebarField label="Pain point" divider>
                 A custom-built site that only one person could edit.
               </SidebarField>
@@ -168,6 +168,43 @@ export default function BPATPage() {
               within BPAT&apos;s monorepo.
             </p>
             {/* TODO(Richard): add the "Repos" consideration from your notes here, same format */}
+          </section>
+
+          {/* ── Tradeoffs ── */}
+          {/* Same bold lead-in <p> pattern as Considerations. Each one is sourced from the
+              Cyclic README in the bpat repo (apps/cyclic/README.md), so keep them in sync. */}
+          <section className="mt-16 space-y-5" style={{ color: "var(--text-2)" }}>
+            <BracketLabel>Tradeoffs</BracketLabel>
+            <h2 className="text-2xl" style={{ color: "var(--text)" }}>Scrappy on purpose</h2>
+            <p>
+              Cyclic is deliberately simple: one Perl file, a hand-rolled HTTP server, and a TSV file as its
+              database. Nothing needs installing beyond the Perl that ships with macOS, but it handles one
+              request at a time and reinstalls every dependency on each job.
+            </p>
+            <p>
+              <strong style={{ color: "var(--text)", fontWeight: 500 }}>Pull requests, not pushes:</strong> The
+              fastest setup would let the agent push straight to main, but then nobody sees a change before
+              it&apos;s live. Instead, Cyclic works on its own branch, opens a pull request, and texts back the
+              link. A person still reviews and merges every change.
+            </p>
+            <p>
+              <strong style={{ color: "var(--text)", fontWeight: 500 }}>No shell:</strong> A terminal would let
+              the model do almost anything, including things I don&apos;t want on the machine hosting it. Instead
+              it gets five fixed tools: edit files, search the code, run the app&apos;s checks, view its diff, and
+              submit. The cost is that it can&apos;t open the site in a browser to see what it changed. Those
+              checks still run code the agent wrote, so only people I&apos;d hand my laptop to can message it.
+            </p>
+            <p>
+              <strong style={{ color: "var(--text)", fontWeight: 500 }}>No memory:</strong> Every message starts
+              a fresh job in its own copy of the repo, so jobs never step on each other. The downside is that
+              &ldquo;now make it blue&rdquo; after a PR opens starts an unrelated job, so each message has to
+              describe the whole task.
+            </p>
+            <p>
+              <strong style={{ color: "var(--text)", fontWeight: 500 }}>No hosting:</strong> It runs on a laptop
+              behind a tunnel, which costs nothing but stops whenever the laptop sleeps.
+            </p>
+            <p style={{ color: "var(--text-3)" }}>More details and images coming soon.</p>
           </section>
 
           {/* ── Results ── */}

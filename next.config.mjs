@@ -34,6 +34,12 @@ const nextConfig = {
       // permanent, so browsers don't cache it if the page ever comes back.
       // TODO: point this at /book once booking is live.
       { source: "/contact", destination: "/", permanent: false },
+      // The about page is retired too (app/_about, which also holds /about/functions).
+      // `:path*` matches zero or more segments, so this covers /about itself and
+      // everything under it. Temporary for the same reason as /contact.
+      // To restore: rename app/_about back to app/about and delete this line.
+      // 📖 Learn: Next.js redirects path matching (:param, :param*)
+      { source: "/about/:path*", destination: "/", permanent: false },
     ]
   },
 
