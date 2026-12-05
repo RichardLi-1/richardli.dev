@@ -11,7 +11,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Core pages — things every crawler (human or AI) should find
   const corePages: MetadataRoute.Sitemap = [
     { url: baseUrl, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
-    { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/resume`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.9 },
     { url: `${baseUrl}/chat`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 },
     { url: `${baseUrl}/transit/photography`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },

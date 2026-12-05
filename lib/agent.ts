@@ -33,7 +33,6 @@ const CASE_STUDY_IDS = [
 /** Every page the bot may open, with a short description for the model. */
 export const SITE_PAGES: { path: string; label: string }[] = [
   { path: "/", label: "Home: hero, what Richard's up to, featured projects" },
-  { path: "/about", label: "About Richard" },
   { path: "/resume", label: "Resume" },
   { path: "/chat", label: "Full-page chat with Richard" },
   { path: "/side-quests", label: "Side quests: smaller projects and experiments" },
