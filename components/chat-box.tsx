@@ -2,8 +2,9 @@
 import { useState, useRef, useEffect, useLayoutEffect, memo } from "react"
 import type React from "react"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+// Glisse liquid-glass controls (experimental, see components/animated-header.tsx),
+// in place of the shadcn Button/Input this file used before
+import { Button, Input, Switch } from "glisse"
 import { Send, Info, ArrowUpRight, Mail, MousePointer2 } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -75,8 +76,8 @@ function PageCard({ href, children }: { href: string; children: React.ReactNode 
             />
           )}
           <span style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 10px", flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.label}</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.description}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.label}</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.description}</span>
           </span>
           <span style={{ paddingRight: 10, flexShrink: 0 }}>
             <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)" }} />
@@ -126,8 +127,8 @@ function FontCard({ href }: { href: string }) {
           Aa
         </span>
         <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>{meta.name}</span>
-          <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap" }}>{meta.description}</span>
+          <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>{meta.name}</span>
+          <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap" }}>{meta.description}</span>
         </span>
       </span>
     </div>
@@ -157,8 +158,8 @@ function ExternalCard({ href, children }: { href: string; children: React.ReactN
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={favicon} alt="" style={{ width: 16, height: 16, borderRadius: 4, flexShrink: 0 }} />
           <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{description}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{description}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -197,8 +198,8 @@ function EmailCard({ href }: { href: string }) {
         >
           <Mail style={{ width: 14, height: 14, color: "var(--text-3)", flexShrink: 0 }} />
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em" }}>Email Richard</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif" }}>{email}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em" }}>Email Richard</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)" }}>{email}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -227,8 +228,8 @@ function PhoneCard({ href }: { href: string }) {
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.06 6.06l1.27-.85a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
           </svg>
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em" }}>Call Richard</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif" }}>{number}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em" }}>Call Richard</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)" }}>{number}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -573,29 +574,33 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
     <div data-agent-ignore className="flex flex-col h-full" style={{ position: "relative" }}>
       {/* "Let Richard drive" (experimental): lets the bot open pages, scroll,
           point and click for you, as a flying orb (components/agent-orb.tsx) */}
-      <button
-        onClick={() => {
-          setAgentMode(!agentMode)
-          posthog.capture("chat_agent_mode_toggled", { enabled: !agentMode })
-        }}
-        aria-pressed={agentMode}
+      {/* An on/off setting, so it's a Glisse <Switch> (iOS-style glass toggle) with
+          its label beside it. --lg-scale shrinks the switch (Glisse's default is
+          0.375, about 60×25px) to fit this corner. onCheckedChange hands over the
+          new on/off value directly. */}
+      <div
         title="Let Richard drive: he can open pages and point things out for you (experimental)"
         style={{
           position: "absolute", top: -2, right: 36, zIndex: 10,
-          display: "inline-flex", alignItems: "center", gap: 4,
-          height: 20, padding: "0 8px", borderRadius: 999,
-          background: agentMode ? "var(--text)" : "var(--surface)",
-          color: agentMode ? "var(--bg)" : "var(--text-4)",
-          border: "1px solid var(--border-2)",
+          display: "inline-flex", alignItems: "center", gap: 6,
           fontSize: 10, letterSpacing: "0.04em",
-          fontFamily: "'Toronto Subway', sans-serif",
-          cursor: "pointer",
-          transition: "background 0.15s, color 0.15s",
+          fontFamily: "var(--font-ui)",
+          color: agentMode ? "var(--text-2)" : "var(--text-4)",
+          transition: "color 0.15s",
         }}
       >
         <MousePointer2 style={{ width: 10, height: 10 }} />
         Drive
-      </button>
+        <Switch
+          checked={agentMode}
+          onCheckedChange={(checked) => {
+            setAgentMode(checked)
+            posthog.capture("chat_agent_mode_toggled", { enabled: checked })
+          }}
+          aria-label="Let Richard drive"
+          style={{ "--lg-scale": 0.3 } as React.CSSProperties} // cast: CSS variables aren't in React's style type
+        />
+      </div>
       <div ref={infoRef} style={{ position: "absolute", top: -2, right: 10, zIndex: 10 }}>
         <button
           onClick={() => setShowInfo(v => !v)}
@@ -620,7 +625,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
             background: "var(--card-bg)", border: "1px solid var(--border-2)",
             boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
             fontSize: 12, color: "var(--text-3)", lineHeight: 1.6,
-            fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em",
+            fontFamily: "var(--font-ui)", letterSpacing: "0.02em",
             animation: "dropdownEnter 0.15s ease",
           }}>
             Powered by <strong style={{ color: "var(--text-2)" }}>Claude, Voyage AI, and Supabase</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code> and RAG.
@@ -652,24 +657,20 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
       {/* Follow-up suggestion chip — appears after each response, disappears when the user sends a new message */}
       {!isLoading && followUpQuestion && (
         <div style={{ paddingBottom: 8 }}>
-          <button
+          {/* A Glisse glass button. Its usual fixed 40px height is relaxed to "auto"
+              so a long question can wrap onto two lines; hover is Glisse's own. */}
+          <Button
             onClick={() => handleSuggestion(followUpQuestion, true)}
             style={{
+              height: "auto",
+              minHeight: 36,
+              padding: "8px 14px",
               fontSize: 12,
-              color: "var(--text-3)",
-              background: "var(--surface)",
-              border: "1px solid var(--border-2)",
-              borderRadius: 20,
-              padding: "6px 12px",
-              cursor: "pointer",
-              fontFamily: "'Toronto Subway', sans-serif",
+              fontFamily: "var(--font-ui)",
               letterSpacing: "0.02em",
-              transition: "background 0.15s, color 0.15s",
               maxWidth: "100%",
               textAlign: "left",
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = "var(--surface-hover)"; e.currentTarget.style.color = "var(--text-2)" }}
-            onMouseLeave={e => { e.currentTarget.style.background = "var(--surface)"; e.currentTarget.style.color = "var(--text-3)" }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {followUpQuestion}
@@ -680,23 +681,27 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
                 border: "1px solid var(--border-2)",
                 borderRadius: 6,
                 padding: "1px 6px",
-                fontFamily: "'Toronto Subway', sans-serif",
+                fontFamily: "var(--font-ui)",
                 letterSpacing: "0.04em",
                 lineHeight: "16px",
                 flexShrink: 0,
               }}>tab</span>
             </span>
-          </button>
+          </Button>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="flex gap-1 pt-4 border-t mt-4" style={{ borderColor: "var(--border-2)" }}>
         <div className="flex-1 relative">
+          {/* A Glisse <Input>: a glass capsule. onValueChange hands over the new text
+              directly (not an event). ref still reaches the real <input>, so focusing
+              it from code works as before. maxWidth: none lifts Glisse's 360px cap so
+              it fills the chat's width. */}
           <Input
             ref={inputRef}
             autoFocus
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onValueChange={setInput}
             onKeyDown={(e) => {
               if (e.key === "Tab" && !input && !followUpQuestion) {
                 e.preventDefault()
@@ -704,13 +709,14 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
               }
             }}
             placeholder={followUpQuestion ? "" : placeholders[placeholderIndex]}
-            className="w-full"
-            style={{ background: "var(--surface)", borderColor: "var(--border-2)", color: "var(--text)", cornerShape: "squircle", borderRadius: 16 }}
+            aria-label="Message Richard"
+            style={{ maxWidth: "none" }}
             disabled={isLoading}
           />
-          {/* Tab hint — invisible ghost text matches placeholder width, badge lands right after it */}
+          {/* Tab hint — invisible ghost text matches placeholder width, badge lands right after it.
+              pl-[14px] matches the Glisse input's 14px inner padding so the badge lines up. */}
           {!followUpQuestion && !input && (
-            <div className="hidden md:flex absolute inset-0 items-center pointer-events-none pl-3">
+            <div className="hidden md:flex absolute inset-0 items-center pointer-events-none pl-[14px]">
               <span style={{ visibility: "hidden", fontSize: "0.875rem", whiteSpace: "nowrap" }}>
                 {placeholders[placeholderIndex]}
               </span>
@@ -722,7 +728,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
                 border: "1px solid var(--border-2)",
                 borderRadius: 6,
                 padding: "1px 6px",
-                fontFamily: "'Toronto Subway', sans-serif",
+                fontFamily: "var(--font-ui)",
                 letterSpacing: "0.04em",
                 lineHeight: "16px",
                 flexShrink: 0,
@@ -730,9 +736,9 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
             </div>
           )}
         </div>
-        <Button type="submit" size="icon" style={{ background: "var(--text)", color: "var(--bg)", cornerShape: "squircle", borderRadius: 16 }} disabled={isLoading || isGreeting}>
-          <Send className="w-4 h-4" />
-        </Button>
+        {/* A Glisse glass circle. Not variant="filled": that forces a white icon,
+            which would vanish on this site's cream accent in dark mode. */}
+        <Button type="submit" icon={<Send className="w-4 h-4" />} aria-label="Send message" disabled={isLoading || isGreeting} />
       </form>
     </div>
   )

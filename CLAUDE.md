@@ -73,7 +73,7 @@ public/
 ## Design System
 
 ### Fonts
-- **Toronto Subway** (`public/fonts/Toronto-Subway-W01-Regular.ttf`) — body text, UI labels, nav
+- **Toronto Subway** (`public/fonts/Toronto-Subway-W01-Regular.ttf`) — body text, UI labels, nav. In CSS and inline `fontFamily`, use `var(--font-ui)` (defined at the top of `app/globals.css`), not the family name, so the UI font can be swapped in one place
 - **SFCamera** (`public/fonts/SFCamera-Regular.otf`) — h1 headings only (applied globally via `app/globals.css`)
 - **Inter** — fallback via Google Fonts
 
@@ -91,7 +91,7 @@ Light mode (`.light`): equivalent lighter/cream values.
 ### Utility Classes (defined in `globals.css`, not Tailwind)
 - `.page-bg` — applies `--bg` + `--text` to page wrappers
 - `.photo-card` — photography card (card-bg, squircle corners, border-2)
-- `.section-label` — Toronto Subway, 11px, uppercase, 0.08em letter-spacing (use for section h2s)
+- `.section-label` — Toronto Subway (`--font-ui`), 11px, uppercase, 0.08em letter-spacing (use for section h2s)
 - `.liquid-glass-pill` — backdrop-blur(24px) + saturate(180%) glass card
 - `.squircle` / `.squircle-md` / `.squircle-lg` — corner-shape variants
 - `.hero-title` — responsive clamped h1 font-size
@@ -206,12 +206,17 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/projects/[id]` | `app/projects/[id]/page.tsx` |
 | `/chat` | `app/chat/page.tsx` |
 | `/contact` | retired: redirects to `/` (`app/_contact/page.tsx` kept, not routed) |
+| `/about` | retired 2026-11-30: `/about` and `/about/functions` redirect to `/` (`app/_about/` kept, not routed). To restore, rename back to `app/about`, remove the redirect in `next.config.mjs`, and re-add it to `app/sitemap.ts` and `SITE_PAGES` in `lib/agent.ts` |
 | `/resume` | `app/resume/page.tsx` |
 | `/transit/photography` | `app/transit/photography/page.tsx` |
 | `/transit/fanning` | `app/transit/fanning/page.tsx` |
 | `/transit/hypo-maps` | `app/transit/hypo-maps/page.tsx` |
 | `/more` | `app/more/page.tsx` |
 | `/more/functions` | `app/more/functions/page.tsx` |
+| `/writing` | `app/writing/page.tsx` (list), `app/writing/[slug]/page.tsx` (post from `content/writing/<slug>.md`) |
+
+### /writing is people-only
+Not linked from anywhere on the site (the hidden link at the bottom of `/experiments` was removed 2026-11-25); reached only by typing the URL. Never add writing posts to the chatbot (`lib/chunks.json`, `SITE_PAGES`, system prompt), the sitemap or `llms.txt`. Bots are kept out by `app/robots.ts` (Disallow), `middleware.ts` (404 for bot user-agents), and `app/writing/layout.tsx` (noindex + `data-agent-ignore`).
 
 ## Coding Conventions
 - Prefer editing existing files over creating new ones

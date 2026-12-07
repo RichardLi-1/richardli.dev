@@ -1,4 +1,6 @@
 "use client"
+// Glisse liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
@@ -39,8 +41,8 @@ export default function SaFuturePage() {
       <div className="mx-auto">
         <AnimatedHeader currentPage="/safuture" />
         {isPanel && <div style={{ position: "fixed", top: 16, right: 16, display: "flex", gap: 6, zIndex: 50 }}>
-          <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} className="nav-item" style={{ padding: "6px" }}><ArrowUpRight className="w-4 h-4" /></button>
-          <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} className="nav-item" style={{ padding: "6px" }}><X className="w-4 h-4" /></button>
+          <Button icon={<ArrowUpRight className="w-4 h-4" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page" />
+          <Button icon={<X className="w-4 h-4" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} aria-label="Close panel" />
         </div>}
 
         <main className="max-w-3xl mx-auto py-6 px-[var(--page-gutter)] space-y-6 [&_p]:text-[var(--text-2)]" style={{ paddingTop: isMobile ? "0px" : "40px" }}>
@@ -182,7 +184,7 @@ export default function SaFuturePage() {
               <p>The existing flow for identifying sales prospects was to manually web search government directories for leads. Thus, automation had huge potential benefit here.<br></br><br></br>Automation had been previously tested using web scraping, but yielded low accuracy results. I experimented with web search APIs, Playwright web scraping, and LLMs with web search like <code className="text-xs px-1.5 py-0.5 rounded-md" style={{ background: "var(--surface)", color: "var(--text-2)" }}>gpt-4o-mini-search-preview</code>. LLMs proved to be the most efficient. I integrated the Hunter.io API for email search and LangChain for orchestration. <br></br><br></br>The platform achieved 80% accuracy and saved 30+ hours of manual searching per week. This was my overall favourite project as I got to build it from scratch and pilot it.</p>
 
               <h2 id="sf-clients" className="font-bold mt-8 mb-2 text-2xl">Forward-Deployed Work</h2>
-              <p>I can't disclose as much for this one, but I shipped 25+ feature requests across multiple projects. This work was interesting, and I learned how to manage stakeholders who are in charge of different parts of the tech stack.</p>
+              <p>I can't disclose as much for this one, but I shipped 50+ feature requests across multiple projects. This work was interesting, and I learned how to manage stakeholders who are in charge of different parts of the tech stack.</p>
               <ul className="list-disc list-inside mt-2 mb-2 space-y-1" style={{ color: "var(--text-2)" }}>
                 <li>UI improvements and bug fixes across map dashboards</li>
                 <li>New API endpoints and database queries for client-specific data and features such as notes</li>
