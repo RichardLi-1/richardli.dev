@@ -528,6 +528,17 @@ function createBrightnessSampler() {
 
 // ── The engine ───────────────────────────────────────────────────────────────
 // Plain closure (not a React component) that owns all per-frame state.
+// Glisse controls that lift a glass "lens" over the segment you press (the
+// header's segmented nav). While one is lifted, the pointer hands off to the lens
+// instead of drawing its own platter as well: see the hand-off in updateTargets.
+const GLASS_LENS_CONTROLS = ".lg-segmented, .lg-tab-bar"
+
+/** The lens of a Glisse control that's lifted right now (pressed), or null. */
+function liftedLensOf(control: HTMLElement): HTMLElement | null {
+  if (!control.isConnected || !control.hasAttribute("data-lifted")) return null
+  return control.querySelector<HTMLElement>(".lg-tab-lens")
+}
+
 function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const root = document.documentElement
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -538,6 +549,11 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   let lastFrameMouseY = mouseY
   let hasPointer = false // false until the first mouse move, and while outside the window
   let pressed = false
+  // The Glisse control the mouse button went down on, if any (see GLASS_LENS_CONTROLS).
+  // Remembered at press time, not looked up under the pointer: while you drag a
+  // lens, Glisse captures the pointer and the mouse can leave the control.
+  let pressedControl: HTMLElement | null = null
+  let handingOff = false // the platter is morphing into (or hidden under) a Glisse lens
   let dirty = true // "something changed, re-check what's under the pointer"
   let target: Target = HIDDEN_TARGET
 
@@ -728,7 +744,36 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     glareBase = null
     clip = null
 
-    switch (target.mode) {
+    // ── Hand-off to a Glisse lens ──
+    // Pressing a segment of a Glisse segmented control lifts Glisse's own glass
+    // lens over it. Two shapes at once (our grey platter and the lens) looked
+    // doubled, so instead the platter takes the lens's exact box and fades out:
+    // the springs carry it from the segment out to the lens's size, so the
+    // highlight visibly grows into the glass. It keeps tracking the lens while
+    // you hold or drag. On release the targets go back to the segment, and the
+    // same springs shrink it back out of the lens as it fades in.
+    // getBoundingClientRect includes the lens's scale transform, so this is the
+    // lens's size on screen, growth and all.
+    // 📖 Learn: getBoundingClientRect and CSS transforms
+    const lens = pressed && pressedControl ? liftedLensOf(pressedControl) : null
+    handingOff = lens !== null
+    if (lens) {
+      const box = lens.getBoundingClientRect()
+      x.target = box.left + box.width / 2
+      y.target = box.top + box.height / 2
+      w.target = box.width
+      h.target = box.height
+      r.target = Math.min(box.width, box.height) / 2 // the lens is a pill
+      opacity.target = 0
+      // Glisse draws a magnified copy of the label inside the lens, so the
+      // segment underneath shouldn't drift (parallax) or dip (press) out from under it.
+      if (activeFx) {
+        activeFx.tx.target = 0
+        activeFx.ty.target = 0
+        activeFx.scale.target = 1
+        activeFx.lift.target = 0
+      }
+    } else switch (target.mode) {
       case "default":
       case "hidden":
       case "native": {
@@ -846,9 +891,12 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       cursor.dataset.mode = target.mode
       shownMode = target.mode
     }
-    if (shownPressed !== pressed) {
-      cursor.dataset.pressed = String(pressed)
-      shownPressed = pressed
+    // Not "pressed" while handing off to a Glisse lens: the pressed platter is a
+    // darker grey, which would flash just as it fades into the clear glass.
+    const showPressed = pressed && !handingOff
+    if (shownPressed !== showPressed) {
+      cursor.dataset.pressed = String(showPressed)
+      shownPressed = showPressed
     }
     // Trim the platter to the visible area, so it never draws over whatever is
     // covering a half-scrolled-away element (e.g. the chat window's title bar).
@@ -1042,10 +1090,14 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const onPointerDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") return
     pressed = true
+    // e.target can be a text node's parent or an SVG, so check closest exists
+    const el = e.target instanceof Element ? e.target : null
+    pressedControl = el?.closest<HTMLElement>(GLASS_LENS_CONTROLS) ?? null
     markDirty()
   }
   const onPointerUp = () => {
     pressed = false
+    pressedControl = null
     markDirty()
   }
   // relatedTarget is null when the mouse leaves the browser window entirely.
@@ -1058,6 +1110,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const onBlur = () => {
     hasPointer = false
     pressed = false
+    pressedControl = null
     markDirty()
   }
 
