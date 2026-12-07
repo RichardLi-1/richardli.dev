@@ -216,7 +216,7 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
               {/* Title row + close button */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
                 <div>
-                  <p style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 17, color: "var(--text)", marginBottom: 4, letterSpacing: "0.01em" }}>
+                  <p style={{ fontFamily: "var(--font-ui)", fontSize: 17, color: "var(--text)", marginBottom: 4, letterSpacing: "0.01em" }}>
                     {selected.title}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--text-3)", letterSpacing: "0.04em", textTransform: "uppercase" }}>

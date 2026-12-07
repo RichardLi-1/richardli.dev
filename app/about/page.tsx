@@ -282,7 +282,7 @@ export default function MorePage() {
                         </p>
                         <p
                           style={{
-                            fontFamily: "'Toronto Subway', sans-serif",
+                            fontFamily: "var(--font-ui)",
                             fontSize: 12,
                             color: "var(--text-3)",
                             margin: 0,
@@ -295,7 +295,7 @@ export default function MorePage() {
 
                       <p
                         style={{
-                          fontFamily: "'Toronto Subway', sans-serif",
+                          fontFamily: "var(--font-ui)",
                           fontSize: 12,
                           color: "var(--text-4)",
                           margin: 0,
@@ -328,7 +328,7 @@ export default function MorePage() {
                     <div key={i} style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
                       <span
                         style={{
-                          fontFamily: "'Toronto Subway', sans-serif",
+                          fontFamily: "var(--font-ui)",
                           fontSize: 11,
                           color: "var(--text-4)",
                           letterSpacing: "0.04em",

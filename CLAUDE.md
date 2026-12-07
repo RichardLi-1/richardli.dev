@@ -73,7 +73,7 @@ public/
 ## Design System
 
 ### Fonts
-- **Toronto Subway** (`public/fonts/Toronto-Subway-W01-Regular.ttf`) — body text, UI labels, nav
+- **Toronto Subway** (`public/fonts/Toronto-Subway-W01-Regular.ttf`) — body text, UI labels, nav. In CSS and inline `fontFamily`, use `var(--font-ui)` (defined at the top of `app/globals.css`), not the family name, so the UI font can be swapped in one place
 - **SFCamera** (`public/fonts/SFCamera-Regular.otf`) — h1 headings only (applied globally via `app/globals.css`)
 - **Inter** — fallback via Google Fonts
 
@@ -91,7 +91,7 @@ Light mode (`.light`): equivalent lighter/cream values.
 ### Utility Classes (defined in `globals.css`, not Tailwind)
 - `.page-bg` — applies `--bg` + `--text` to page wrappers
 - `.photo-card` — photography card (card-bg, squircle corners, border-2)
-- `.section-label` — Toronto Subway, 11px, uppercase, 0.08em letter-spacing (use for section h2s)
+- `.section-label` — Toronto Subway (`--font-ui`), 11px, uppercase, 0.08em letter-spacing (use for section h2s)
 - `.liquid-glass-pill` — backdrop-blur(24px) + saturate(180%) glass card
 - `.squircle` / `.squircle-md` / `.squircle-lg` — corner-shape variants
 - `.hero-title` — responsive clamped h1 font-size

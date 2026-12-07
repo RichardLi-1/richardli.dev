@@ -239,7 +239,7 @@ function PopupPhysicsCanvas({
           position: "absolute",
           bottom: 10,
           right: 14,
-          fontFamily: "'Toronto Subway', sans-serif",
+          fontFamily: "var(--font-ui)",
           fontSize: 10,
           letterSpacing: "0.06em",
           color: "var(--text-5)",
@@ -320,7 +320,7 @@ export default function SideQuestsPage() {
               items={VIEW_OPTIONS.map((opt) => ({
                 value: opt.id,
                 label: (
-                  <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  <span style={{ fontFamily: "var(--font-ui)", fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     {opt.label}
                   </span>
                 ),
@@ -382,7 +382,7 @@ export default function SideQuestsPage() {
                         </p>
                         <p
                           style={{
-                            fontFamily: "'Toronto Subway', sans-serif",
+                            fontFamily: "var(--font-ui)",
                             fontSize: 12,
                             color: "var(--text-4)",
                             letterSpacing: "0.05em",
@@ -507,7 +507,7 @@ export default function SideQuestsPage() {
               </p>
               <p
                 style={{
-                  fontFamily: "'Toronto Subway', sans-serif",
+                  fontFamily: "var(--font-ui)",
                   fontSize: 12,
                   letterSpacing: "0.05em",
                   color: "var(--text-4)",
@@ -575,7 +575,7 @@ export default function SideQuestsPage() {
                       {media.caption && (
                         <figcaption
                           style={{
-                            fontFamily: "'Toronto Subway', sans-serif",
+                            fontFamily: "var(--font-ui)",
                             fontSize: 10,
                             letterSpacing: "0.05em",
                             color: "var(--text-5)",
@@ -596,7 +596,7 @@ export default function SideQuestsPage() {
                   style={{
                     display: "inline-flex",
                     marginTop: 22,
-                    fontFamily: "'Toronto Subway', sans-serif",
+                    fontFamily: "var(--font-ui)",
                     fontSize: 11,
                     letterSpacing: "0.05em",
                     color: "var(--text)",
@@ -608,7 +608,7 @@ export default function SideQuestsPage() {
 
               <p
                 style={{
-                  fontFamily: "'Toronto Subway', sans-serif",
+                  fontFamily: "var(--font-ui)",
                   fontSize: 11,
                   letterSpacing: "0.05em",
                   color: "var(--text-4)",

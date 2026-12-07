@@ -6,7 +6,7 @@ import { Changelog, entries } from "@/components/changelog"
 import { XLogo } from "@/components/animated-header"
 import { trackEvent } from "@/lib/track"
 
-const base: React.CSSProperties = { fontFamily: "'Toronto Subway', sans-serif", color: "var(--text-3)" }
+const base: React.CSSProperties = { fontFamily: "var(--font-ui)", color: "var(--text-3)" }
 
 const EMAIL = "r575li@uwaterloo.ca"
 

@@ -375,7 +375,7 @@ export default function PersonalWebsite() {
                                 }}
                                 style={{ whiteSpace: "nowrap" }}
                               >
-                                <span style={{ fontSize: 16, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
+                                <span style={{ fontSize: 16, fontFamily: "var(--font-ui)", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
                                 <ExternalLink style={{ width: 12, height: 12, opacity: 0.65 }} />
                               </Button>
                             )}
@@ -394,7 +394,7 @@ export default function PersonalWebsite() {
                             <span style={{ fontSize: 14, color: "var(--text-3)" }}> — {project.description}</span>
                           )}
                         </p>
-                        {/*<span style={{ fontSize: 12, color: "var(--text-4)", flexShrink: 0, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.03em" }}>
+                        {/*<span style={{ fontSize: 12, color: "var(--text-4)", flexShrink: 0, fontFamily: "var(--font-ui)", letterSpacing: "0.03em" }}>
                           {project.year
                         </span>}*/}
                       </div>
@@ -404,7 +404,7 @@ export default function PersonalWebsite() {
                 })}
               </div>
               {/*<div style={{ marginTop: 16 }}>
-                <Link href="/#projects" style={{ fontSize: 12, color: "var(--text-2)", letterSpacing: "0.04em", textTransform: "uppercase", fontFamily: "'Toronto Subway', sans-serif", textDecoration: "none" }}
+                <Link href="/#projects" style={{ fontSize: 12, color: "var(--text-2)", letterSpacing: "0.04em", textTransform: "uppercase", fontFamily: "var(--font-ui)", textDecoration: "none" }}
                   onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = "var(--text-1)"}
                   onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = "var(--text-2)"}
                 >
