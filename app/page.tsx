@@ -156,15 +156,17 @@ export default function PersonalWebsite() {
               the lists start crowding the heading.
               Responsive Tailwind classes instead of `isMobile`: isMobile is false until after
               hydration, so a JS check would flash the side-by-side layout on phones.
-              Grid columns: the lists' left edge lines up with where "HOME" starts in the
-              header nav. The nav is pushed right by justify-content: space-between, so HOME's
-              text always starts 521px from the right edge of the window (measured in Chrome
-              at 1280, 1440 and 1920px). <main> has 40px of right padding, so the lists column
-              is 521 - 40 = 481px wide, and the hero takes the rest (1fr, still capped at 700px
-              by its maxWidth). If you add or remove a desktop nav item, HOME moves: re-measure
-              and update 481px. xl:items-start lines up the tops of the heading and the lists.
+              Grid columns: the lists' left edge lines up with the right end of the header's
+              segmented nav (Home | Experiments | Transit). That nav is centred on the window,
+              so its right end is always half its width past the centre. <main> has the same
+              padding on both sides, so this grid shares that centre, and a lists column
+              half the grid wide minus half the nav's width (--home-lists-width, globals.css)
+              starts exactly there at every window width. The hero takes the rest (1fr, still
+              capped at 700px by its maxWidth). The nav's width comes from the same variable
+              as the header's (--nav-tab-width), so changing one moves both.
+              xl:items-start lines up the tops of the heading and the lists.
               📖 Learn: CSS grid fr units, minmax(0, 1fr), Tailwind arbitrary values */}
-          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,1fr)_481px] xl:gap-x-12 xl:items-start">
+          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,1fr)_var(--home-lists-width)] xl:gap-x-12 xl:items-start">
           <StaggeredContent delay={0}>
             <section style={{
                maxWidth: 700,

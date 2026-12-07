@@ -612,8 +612,17 @@ html:not(.dark) .lg-glass.spec-surface {
 
 /* Glisse gives every segment the same width (--lg-tab-width, 84px by default),
    so the longest label sets it. Two classes, so these beat Glisse's own
-   .lg-segmented rule whichever stylesheet loads last. */
-.lg-segmented.nav-segmented { --lg-tab-width: 104px; }
+   .lg-segmented rule whichever stylesheet loads last.
+   --nav-tab-width is also read by the homepage: its Currently/Previously lists
+   start where the nav ends (app/page.tsx). The nav is centred and three tabs
+   wide, so it ends 1.5 tabs past the centre; the lists column is half the grid
+   minus that. The % is resolved where the variable is used, against the grid.
+   📖 Learn: custom properties are substituted where they're used */
+:root {
+  --nav-tab-width: 104px;
+  --home-lists-width: calc(50% - var(--nav-tab-width) * 1.5);
+}
+.lg-segmented.nav-segmented { --lg-tab-width: var(--nav-tab-width); }
 
 /* Mobile segments trade room with the wordmark. While it reads "Richard Li",
    they're just wide enough for "Transit" (the Experiments segment says "Exp…").
