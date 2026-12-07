@@ -65,7 +65,7 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
 
         {/* Label */}
         <span style={{
-          fontFamily: "'Toronto Subway', sans-serif",
+          fontFamily: "var(--font-ui)",
           fontSize: 13,
           color: "var(--text-3)",
           letterSpacing: "0.02em",

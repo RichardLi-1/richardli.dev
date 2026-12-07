@@ -428,7 +428,7 @@ export default function ExperimentsPage() {
                 href="/writing"
                 rel="nofollow"
                 className="text-[var(--text-5)] transition-colors duration-500 hover:text-[var(--text-2)] focus-visible:text-[var(--text-2)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-[var(--text-4)]"
-                style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, letterSpacing: "0.08em", textDecoration: "none" }}
+                style={{ fontFamily: "var(--font-ui)", fontSize: 11, letterSpacing: "0.08em", textDecoration: "none" }}
               >
                 writing
               </a>

@@ -209,7 +209,7 @@ export function Changelog({ onClose }: { onClose: () => void }) {
             />
 
             <span style={{
-              fontFamily: "'Toronto Subway', sans-serif",
+              fontFamily: "var(--font-ui)",
               fontSize: 15, letterSpacing: "0.04em",
               color: "var(--text)",
             }}>
@@ -252,7 +252,7 @@ export function Changelog({ onClose }: { onClose: () => void }) {
               return (
                 <li key={i} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ color: "var(--text-4)", flexShrink: 0, fontSize: 14 }}>•</span>
-                  <span style={{ color: "var(--text-2)", fontSize: 14, lineHeight: 1.6, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.01em" }}>
+                  <span style={{ color: "var(--text-2)", fontSize: 14, lineHeight: 1.6, fontFamily: "var(--font-ui)", letterSpacing: "0.01em" }}>
                     {text}
                   </span>
                   {badge && (
@@ -261,7 +261,7 @@ export function Changelog({ onClose }: { onClose: () => void }) {
                       padding: "3px 8px", borderRadius: 9999,
                       background: "var(--surface)", border: "1px solid var(--border-2)",
                       color: "var(--text-4)", fontSize: 11,
-                      fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.04em",
+                      fontFamily: "var(--font-ui)", letterSpacing: "0.04em",
                     }}>
                       <Info style={{ width: 9, height: 9 }} />
                       {badge}

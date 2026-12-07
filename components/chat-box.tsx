@@ -76,8 +76,8 @@ function PageCard({ href, children }: { href: string; children: React.ReactNode 
             />
           )}
           <span style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 10px", flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.label}</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.description}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.label}</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{meta.description}</span>
           </span>
           <span style={{ paddingRight: 10, flexShrink: 0 }}>
             <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)" }} />
@@ -127,8 +127,8 @@ function FontCard({ href }: { href: string }) {
           Aa
         </span>
         <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>{meta.name}</span>
-          <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap" }}>{meta.description}</span>
+          <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>{meta.name}</span>
+          <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap" }}>{meta.description}</span>
         </span>
       </span>
     </div>
@@ -158,8 +158,8 @@ function ExternalCard({ href, children }: { href: string; children: React.ReactN
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={favicon} alt="" style={{ width: 16, height: 16, borderRadius: 4, flexShrink: 0 }} />
           <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{description}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{description}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -198,8 +198,8 @@ function EmailCard({ href }: { href: string }) {
         >
           <Mail style={{ width: 14, height: 14, color: "var(--text-3)", flexShrink: 0 }} />
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em" }}>Email Richard</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif" }}>{email}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em" }}>Email Richard</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)" }}>{email}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -228,8 +228,8 @@ function PhoneCard({ href }: { href: string }) {
             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13.1a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.06 6.06l1.27-.85a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
           </svg>
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em" }}>Call Richard</span>
-            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "'Toronto Subway', sans-serif" }}>{number}</span>
+            <span style={{ fontSize: 12, color: "var(--text)", fontFamily: "var(--font-ui)", letterSpacing: "0.02em" }}>Call Richard</span>
+            <span style={{ fontSize: 11, color: "var(--text-4)", fontFamily: "var(--font-ui)" }}>{number}</span>
           </span>
           <ArrowUpRight style={{ width: 12, height: 12, color: "var(--text-4)", flexShrink: 0 }} />
         </span>
@@ -584,7 +584,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
           position: "absolute", top: -2, right: 36, zIndex: 10,
           display: "inline-flex", alignItems: "center", gap: 6,
           fontSize: 10, letterSpacing: "0.04em",
-          fontFamily: "'Toronto Subway', sans-serif",
+          fontFamily: "var(--font-ui)",
           color: agentMode ? "var(--text-2)" : "var(--text-4)",
           transition: "color 0.15s",
         }}
@@ -625,7 +625,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
             background: "var(--card-bg)", border: "1px solid var(--border-2)",
             boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
             fontSize: 12, color: "var(--text-3)", lineHeight: 1.6,
-            fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em",
+            fontFamily: "var(--font-ui)", letterSpacing: "0.02em",
             animation: "dropdownEnter 0.15s ease",
           }}>
             Powered by <strong style={{ color: "var(--text-2)" }}>Claude, Voyage AI, and Supabase</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code> and RAG.
@@ -666,7 +666,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
               minHeight: 36,
               padding: "8px 14px",
               fontSize: 12,
-              fontFamily: "'Toronto Subway', sans-serif",
+              fontFamily: "var(--font-ui)",
               letterSpacing: "0.02em",
               maxWidth: "100%",
               textAlign: "left",
@@ -681,7 +681,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
                 border: "1px solid var(--border-2)",
                 borderRadius: 6,
                 padding: "1px 6px",
-                fontFamily: "'Toronto Subway', sans-serif",
+                fontFamily: "var(--font-ui)",
                 letterSpacing: "0.04em",
                 lineHeight: "16px",
                 flexShrink: 0,
@@ -728,7 +728,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
                 border: "1px solid var(--border-2)",
                 borderRadius: 6,
                 padding: "1px 6px",
-                fontFamily: "'Toronto Subway', sans-serif",
+                fontFamily: "var(--font-ui)",
                 letterSpacing: "0.04em",
                 lineHeight: "16px",
                 flexShrink: 0,
