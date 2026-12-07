@@ -18,6 +18,20 @@ interface ChangelogEntry {
 
 export const entries: ChangelogEntry[] = [
   {
+    date: "12/06/2026 - v2.7.0",
+    // Made by morphing screenshots of the live site into this version's header,
+    // desktop then mobile (the mobile fold is the real animation, slowed 4x)
+    media: { type: "video", src: "/videos/2.7.0 changes.mp4", alt: "The old header morphing into the new liquid glass header, on desktop and then on mobile" },
+    changes: [
+      { text: "Liquid glass header: the nav is now an iOS-style segmented control, with links and settings in their own glass bubble", badge: "New" },
+      { text: "On phones everything sits in one bottom bar. Scrolling down folds \"Richard Li\" into \"RL\" and hands the room to the tabs, so Experiments fits on mobile too", badge: "New" },
+      "One glass material across the site, lit at the corners instead of along the edges, and darker in dark mode so text stays readable over photos",
+      "The chat opens as a translucent glass sheet that floats in from the screen edges, like iOS 26",
+      "The photo viewer's info panel is glass now too",
+      "Removed the line under the desktop header",
+    ],
+  },
+  {
     date: "09/23/2026 - v2.6.0",
     changes: [
       { text: "AMD case study added, with its own page, card art and full write-up", badge: "New" },
