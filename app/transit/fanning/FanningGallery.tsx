@@ -1,6 +1,9 @@
 "use client"
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
+import { X } from "lucide-react"
+// Glisse liquid-glass components (experimental, see components/animated-header.tsx)
+import { Button, Glass, SearchField } from "glisse"
 import { StaggeredContent } from "@/components/staggered-content"
 
 export interface ContentfulPhoto {
@@ -119,29 +122,15 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
       {/* ── Search toolbar ── */}
       <StaggeredContent delay={200}>
         <div className="toolbar">
-          <div className="search-wrap">
-            <svg
-              className="search-icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              className="search-input"
-              type="text"
-              placeholder="Search photos…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          {/* A Glisse <SearchField>: glass capsule with its own magnifier icon and a
+              clear (×) button, so the hand-drawn icon and .search-input aren't needed.
+              onValueChange hands over the new text directly (not an event). */}
+          <SearchField
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search photos…"
+            aria-label="Search photos"
+          />
         </div>
       </StaggeredContent>
 
@@ -196,15 +185,22 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "rgba(0,0,0,0.7)",
+            // 45%, not darker: the photo card below is glass, and glass only shows
+            // when there's something behind it to see through
+            background: "rgba(0,0,0,0.45)",
             backdropFilter: "blur(10px)",
             WebkitBackdropFilter: "blur(10px)",
           }}
         >
-          <div
+          {/* The photo card: Glisse regular glass, like the chat sheet, so the info
+              panel under the photo is frosted glass over the gallery instead of a
+              solid card. spec-surface adds the corner highlights and, in dark mode,
+              the darker glass that keeps the text readable (globals.css). */}
+          <Glass
+            variant="regular"
+            className="spec-surface"
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: "var(--card-bg)",
               borderRadius: 28,
               overflow: "hidden",
               width: isMobile ? "92vw" : "fit-content",
@@ -227,32 +223,20 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
               {/* Title row + close button */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
                 <div>
-                  <p style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 17, color: "var(--text)", marginBottom: 4, letterSpacing: "0.01em" }}>
+                  <p style={{ fontFamily: "var(--font-ui)", fontSize: 17, color: "var(--text)", marginBottom: 4, letterSpacing: "0.01em" }}>
                     {selected.title}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--text-3)", letterSpacing: "0.04em", textTransform: "uppercase" }}>
                     @_transitfanner
                   </p>
                 </div>
-                <button
+                {/* A Glisse glass close button */}
+                <Button
+                  icon={<X style={{ width: 16, height: 16 }} />}
                   onClick={() => setSelected(null)}
-                  style={{
-                    background: "var(--surface)",
-                    border: "none",
-                    borderRadius: "50%",
-                    width: 32,
-                    height: 32,
-                    cursor: "pointer",
-                    color: "var(--text-3)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 18,
-                    flexShrink: 0,
-                  }}
-                >
-                  ×
-                </button>
+                  aria-label="Close photo"
+                  style={{ flexShrink: 0 }}
+                />
               </div>
 
               {/* 2-column metadata grid */}
@@ -277,7 +261,7 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
                 ))}
               </div>
             </div>
-          </div>
+          </Glass>
         </div>,
         document.body
       )}

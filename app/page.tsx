@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { launchApp, type BannerHint } from "@/components/app-launch"
 import { withOutboundParams } from "@/lib/outbound-links"
 import { ExternalLink, Github } from "lucide-react"
+// Glisse's liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { ResponsiveHeader } from "@/components/responsiveheader"
@@ -154,15 +156,17 @@ export default function PersonalWebsite() {
               the lists start crowding the heading.
               Responsive Tailwind classes instead of `isMobile`: isMobile is false until after
               hydration, so a JS check would flash the side-by-side layout on phones.
-              Grid columns: the lists' left edge lines up with where "HOME" starts in the
-              header nav. The nav is pushed right by justify-content: space-between, so HOME's
-              text always starts 521px from the right edge of the window (measured in Chrome
-              at 1280, 1440 and 1920px). <main> has 40px of right padding, so the lists column
-              is 521 - 40 = 481px wide, and the hero takes the rest (1fr, still capped at 700px
-              by its maxWidth). If you add or remove a desktop nav item, HOME moves: re-measure
-              and update 481px. xl:items-start lines up the tops of the heading and the lists.
+              Grid columns: the lists' left edge lines up with the right end of the header's
+              segmented nav (Home | Experiments | Transit). That nav is centred on the window,
+              so its right end is always half its width past the centre. <main> has the same
+              padding on both sides, so this grid shares that centre, and a lists column
+              half the grid wide minus half the nav's width (--home-lists-width, globals.css)
+              starts exactly there at every window width. The hero takes the rest (1fr, still
+              capped at 700px by its maxWidth). The nav's width comes from the same variable
+              as the header's (--nav-tab-width), so changing one moves both.
+              xl:items-start lines up the tops of the heading and the lists.
               📖 Learn: CSS grid fr units, minmax(0, 1fr), Tailwind arbitrary values */}
-          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,1fr)_481px] xl:gap-x-12 xl:items-start">
+          <div className="grid grid-cols-1 gap-9 md:gap-16 mb-9 md:mb-16 xl:grid-cols-[minmax(0,1fr)_var(--home-lists-width)] xl:gap-x-12 xl:items-start">
           <StaggeredContent delay={0}>
             <section style={{
                maxWidth: 700,
@@ -372,16 +376,16 @@ export default function PersonalWebsite() {
                             )}
                           </div>
                         </div>
-                        {/* Hover-only buttons in the top-right corner: GitHub (if the project has a
-                            repo) then "Try it out" (if it has an external link). They share one flex
-                            row instead of each being absolutely positioned, so the GitHub box always
-                            sits right next to the text button, however wide that text renders.
-                            The row's default align-items: stretch gives both boxes the same height.
-                            📖 Learn: flexbox align-items: stretch */}
+                        {/* Hover-only Glisse glass buttons in the top-right corner: GitHub (if the
+                            project has a repo) then "Try it out" (if it has an external link). They
+                            share one flex row so the GitHub button always sits right next to the
+                            text button. Every Glisse button is 40px tall and an icon-only one is a
+                            40px circle, so the two line up without any size maths. */}
                         {hoveredId === project.id && (githubLink || (externalLink && !externalOnly)) && (
                           <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6 }}>
                             {githubLink && (
-                              <button
+                              <Button
+                                icon={<Github style={{ width: 16, height: 16 }} />}
                                 // stopPropagation prevents the card's Link from also navigating
                                 onClick={e => {
                                   e.preventDefault()
@@ -397,23 +401,10 @@ export default function PersonalWebsite() {
                                 }}
                                 // Icon-only button, so screen readers need a text label
                                 aria-label={`${project.title} on GitHub`}
-                                className="liquid-glass-pill squircle"
-                                style={{
-                                  display: "flex", alignItems: "center", justifyContent: "center",
-                                  // A 38px square, the same height as the "Click here to use!" box:
-                                  // 24px line (16px font × Tailwind's 1.5 line-height) + 6px padding
-                                  // top and bottom + 1px border top and bottom. Change both together.
-                                  width: 38, height: 38,
-                                  padding: 0,
-                                  borderRadius: 10,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                <Github style={{ width: 16, height: 16 }} />
-                              </button>
+                              />
                             )}
                             {externalLink && !externalOnly && (
-                              <button
+                              <Button
                                 // stopPropagation prevents the card's Link from also navigating
                                 onClick={e => {
                                   e.preventDefault()
@@ -429,19 +420,11 @@ export default function PersonalWebsite() {
                                   // (UTM params) and ?m if they opted out of tracking (lib/outbound-links.ts)
                                   window.open(withOutboundParams(externalLink), "_blank", "noopener,noreferrer")
                                 }}
-                                className="liquid-glass-pill squircle"
-                                style={{
-                                  display: "flex", alignItems: "center", gap: 6,
-                                  padding: "6px 14px",
-                                  borderRadius: 10,
-                                  cursor: "pointer",
-                                  whiteSpace: "nowrap",
-                                }}
-                                // Hover feedback comes from the iPad pointer's highlight effect (components/ipad-cursor.tsx)
+                                style={{ whiteSpace: "nowrap" }}
                               >
-                                <span style={{ fontSize: 16, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
+                                <span style={{ fontSize: 16, fontFamily: "var(--font-ui)", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
                                 <ExternalLink style={{ width: 12, height: 12, opacity: 0.65 }} />
-                              </button>
+                              </Button>
                             )}
                           </div>
                         )}
@@ -458,7 +441,7 @@ export default function PersonalWebsite() {
                             <span style={{ fontSize: 14, color: "var(--text-3)" }}> — {project.description}</span>
                           )}
                         </p>
-                        {/*<span style={{ fontSize: 12, color: "var(--text-4)", flexShrink: 0, fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.03em" }}>
+                        {/*<span style={{ fontSize: 12, color: "var(--text-4)", flexShrink: 0, fontFamily: "var(--font-ui)", letterSpacing: "0.03em" }}>
                           {project.year
                         </span>}*/}
                       </div>
@@ -468,7 +451,7 @@ export default function PersonalWebsite() {
                 })}
               </div>
               {/*<div style={{ marginTop: 16 }}>
-                <Link href="/#projects" style={{ fontSize: 12, color: "var(--text-2)", letterSpacing: "0.04em", textTransform: "uppercase", fontFamily: "'Toronto Subway', sans-serif", textDecoration: "none" }}
+                <Link href="/#projects" style={{ fontSize: 12, color: "var(--text-2)", letterSpacing: "0.04em", textTransform: "uppercase", fontFamily: "var(--font-ui)", textDecoration: "none" }}
                   onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = "var(--text-1)"}
                   onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = "var(--text-2)"}
                 >

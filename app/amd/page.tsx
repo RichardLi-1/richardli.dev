@@ -1,4 +1,6 @@
 "use client"
+// Glisse liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
@@ -101,15 +103,16 @@ export default function AMDPage() {
 
         <main className="max-w-3xl mx-auto py-6 px-[var(--page-gutter)] space-y-6 [&_p]:text-[var(--text-2)] [&_li]:text-[var(--text-2)]" style={{ paddingTop: isMobile ? "0px" : "40px" }}>
           <StaggeredContent delay={0}>
-            <div className={`relative mb-1 ${isPanel ? "pr-20" : ""}`}>
+            {/* pr-28 (112px) in panel mode leaves room for the two 40px Glisse panel buttons, their gap and the right-4 offset */}
+            <div className={`relative mb-1 ${isPanel ? "pr-28" : ""}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2 className="text-4xl font-bold mb-0">AMD</h2>
               </div>
               <p className="text-m" style={{ color: "var(--text-3)" }}>Work, 2026</p>
               {isPanel && (
-                <span className="right-4 top-0.5 absolute">
-                  <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")}><ArrowUpRight className="w-6 h-6" /></button>
-                  <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")}><X className="w-6 h-6" /></button>
+                <span className="right-4 top-0.5 absolute flex gap-1.5">
+                  <Button icon={<ArrowUpRight className="w-5 h-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page" />
+                  <Button icon={<X className="w-5 h-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} aria-label="Close panel" />
                 </span>
               )}
             </div>

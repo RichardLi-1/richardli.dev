@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 /* ── Fonts ──────────────────────────────────────────────────────── */
+/* The UI font (Toronto Subway), used by every rule and inline style that isn't
+   SFCamera. One variable, so trying another font is a one-line edit here.
+   📖 Learn: CSS custom properties in font-family */
+:root {
+  --font-ui: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+}
+
 @font-face {
   font-family: 'Toronto Subway';
   src: url('/fonts/Toronto-Subway-W01-Regular.ttf') format('truetype');
@@ -136,7 +143,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+    font-family: var(--font-ui);
     font-weight: normal;
     transition: background 0.25s ease, color 0.25s ease;
     -webkit-font-smoothing: antialiased;
@@ -175,7 +182,7 @@
 }
 
 h1 {
-  font-family: 'SFCamera', 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: 'SFCamera', var(--font-ui);
   font-weight: normal;
   letter-spacing: 0.01em;
   line-height: 1.15;
@@ -183,14 +190,14 @@ h1 {
 }
 
 h2 {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-weight: normal;
   letter-spacing: 0.04em;
   color: var(--text);
 }
 
 h3 {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-weight: normal;
   letter-spacing: 0.02em;
   color: var(--text);
@@ -250,7 +257,7 @@ h3 {
 
 /* ── Typography ─────────────────────────────────────────────────── */
 .hero-title {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-size: clamp(28px, 4.5vw, 52px);
   font-weight: normal;
   letter-spacing: 0.01em;
@@ -279,14 +286,14 @@ h3 {
   .story-hero-title:hover .story-highlight { background-size: 100% 3px; }
 }
 
-/* Case study hero titles use Toronto Subway instead of the global h1 font
-   (SFCamera). A class beats the bare `h1` selector, so this wins.
+/* Case study hero titles use Toronto Subway (--font-ui) instead of the global h1
+   font (SFCamera). A class beats the bare `h1` selector, so this wins.
    Toronto Subway is a signage font with wide built-in letter gaps, which look
    loose at 60px, so the title is tightened slightly (overrides h1's 0.01em).
    `em` scales the tightening with the font size.
    📖 Learn: CSS specificity, tracking for display type */
 .story-hero-title {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   letter-spacing: -0.02em;
 }
 
@@ -310,7 +317,7 @@ h3 {
 }
 
 .section-label {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -428,7 +435,7 @@ h3 {
 }
 
 .search-input {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   letter-spacing: 0.03em;
   padding: 9px 16px 9px 36px;
@@ -452,6 +459,287 @@ h3 {
 }
 
 .photo-card:hover { transform: scale(0.98); }
+
+/* ── Glisse (experimental) ──────────────────────────────────────── */
+/* Glisse (https://glisse.kelvinzhang.ca) injects its own stylesheet at the very
+   start of <head>, so a rule here wins over one of its rules with the same
+   specificity. Its colours follow <html data-theme>, which layout-content.tsx
+   keeps in sync with the site's light/dark class.
+   📖 Learn: CSS cascade order */
+
+/* The desktop header pills are see-through until you scroll. data-resting
+   switches the glass off while keeping the element mounted. */
+.lg-glass[data-resting] {
+  background-color: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+/* Where a browser can't bend the backdrop with a filter, Glisse paints the glass
+   on a <canvas> layer (.lg-drawn) inside the element instead, so hide that too. */
+.lg-glass[data-resting] > .lg-drawn { display: none; }
+
+/* ── Glisse theme ───────────────────────────────────────────────── */
+/* Glisse defines its variables inside :where(), which counts for nothing in
+   specificity, so these win. Two changes, after wallwave:
+   1. Glisse lights the whole rim evenly, brightest along the top and bottom
+      edges. That's turned right down here (--lg-rim-shine for plain glass,
+      --lg-field-shine for controls), and the corner-lit ring below takes over.
+   2. Dark mode: Glisse's dark control glass is a mid-grey at 35% that also
+      brightens what's behind it (gain 1.1), so over a light photo it hardly
+      darkens anything and white icons wash out. This is iOS's dark material
+      grey at 55% with no brightening.
+   --spec-a is the corner highlight's brightness. */
+:root {
+  --lg-rim-shine: 0.15;
+  --lg-field-shine: 0.15;
+  --spec-a: 0.7;
+}
+html.dark {
+  --lg-rim-shine: 0.12;
+  --lg-field-shine: 0.12;
+  --lg-field-glass: rgb(28 28 30 / 0.55);
+  --lg-field-glass-active: rgb(58 58 60 / 0.65);
+  --lg-field-gain: 1;
+  --spec-a: 0.4;
+}
+
+/* Corner-lit specular ring (after wallwave). Bright on the top-left curve, a
+   softer echo on the bottom-right, nothing along the straight edges, as light
+   catches a real glass pill. It's a 1px ring: two radial gradients, then a
+   mask that cuts away everything but the border (`padding: 1px` is the ring's
+   thickness; the mask keeps the padding area, `exclude` drops the content box).
+   Drawn in pseudo-elements Glisse leaves free: on its buttons, the segmented
+   control and its thumb, and the header's plain-glass pills (.glass-control).
+   📖 Learn: CSS mask-composite, radial-gradient positions */
+@property --spec-reach { syntax: "<percentage>"; inherits: false; initial-value: 38%; }
+.glass-control::before,
+.lg-button::before,
+.lg-segmented::after,
+.lg-segmented-thumb::before,
+.spec-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(255 255 255 / var(--spec-a)), transparent var(--spec-reach)),
+    radial-gradient(120% 140% at 100% 100%, rgb(255 255 255 / calc(var(--spec-a) * 0.53)), transparent calc(var(--spec-reach) * 0.85));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Big surfaces (the chat sheet and window): percentages would stretch the
+   light along their long edges, so it's a fixed-size glow on each corner. */
+.spec-surface::before {
+  background:
+    radial-gradient(70px 70px at 0 0, rgb(255 255 255 / var(--spec-a)), transparent 100%),
+    radial-gradient(56px 56px at 100% 100%, rgb(255 255 255 / calc(var(--spec-a) * 0.53)), transparent 100%);
+}
+/* On a press the light sweeps round the rim from the corners, then relaxes.
+   --spec-reach is registered above (@property) so it can animate. */
+.lg-button::before,
+.glass-control::before {
+  transition: --spec-reach 420ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.lg-button:is(:active, [data-pressed])::before,
+.glass-control[data-pressed]::before {
+  --spec-reach: 90%;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+/* ── Glisse header (components/animated-header.tsx) ─────────────── */
+/* One glass for every pill in the header. Glisse has two recipes: a plain
+   <Glass> is its lighter "material" glass, while its controls (buttons, the
+   segmented control's track) use a greyer, more saturated "field" glass. The
+   wordmark and the controls bubble are plain <Glass>, so next to the segments
+   and the "…" button they looked a different colour. This switches them to the
+   control recipe, the same way Glisse's own .lg-button rule does: by pointing
+   its variables at the --lg-field-* ones, which also follow light and dark. */
+.lg-glass.glass-control {
+  --lg-glass: var(--lg-field-glass);
+  --lg-glass-active: var(--lg-field-glass-active);
+  --lg-saturate: var(--lg-field-saturate);
+  --lg-gain: var(--lg-field-gain);
+  --lg-rim-shine: var(--lg-field-shine);
+  --lg-rim-lit: along;
+}
+/* No grey tint under the nav's segments either. iOS tints the track of a
+   segmented control that stands alone; in a bar it sits on the same glass as
+   its neighbours. (Glisse already makes it transparent in dark mode.) */
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile) {
+  --lg-segment-track: transparent;
+}
+/* Without that grey track, a white thumb on light glass barely shows, so in
+   light mode it gets the soft shadow iOS gives its segmented thumb. */
+html:not(.dark) .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segmented-thumb {
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+}
+
+/* Glass that holds text (.spec-surface: the chat sheet and window, the photo
+   card) is more opaque than Glisse's regular glass, so small grey labels stay
+   readable over anything: darker in dark mode (Glisse's is 40,40,40 at 62%),
+   whiter in light mode (Glisse's is white at 60%, which turns mid-grey over
+   the photo viewer's dimmed backdrop). */
+html.dark .lg-glass.spec-surface {
+  --lg-glass: rgb(28 28 30 / 0.72);
+}
+html:not(.dark) .lg-glass.spec-surface {
+  --lg-glass: rgb(255 255 255 / 0.78);
+}
+
+/* Desktop: three columns, after wallwave's top bar. `1fr auto 1fr` keeps the
+   middle column (the nav) centred on the window while there's room; when the
+   window is narrow, a side column grows to fit what's in it instead of sliding
+   under the nav, which minmax(0, 1fr) would allow.
+   📖 Learn: CSS grid fr units and min-content */
+.desktop-bar {
+  flex: 1;
+  height: 100%;
+  padding: 0 32px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.desktop-bar > :first-child { justify-self: start; }
+.desktop-bar > :last-child { justify-self: end; }
+
+/* Glisse gives every segment the same width (--lg-tab-width, 84px by default),
+   so the longest label sets it. Two classes, so these beat Glisse's own
+   .lg-segmented rule whichever stylesheet loads last.
+   --nav-tab-width is also read by the homepage: its Currently/Previously lists
+   start where the nav ends (app/page.tsx). The nav is centred and three tabs
+   wide, so it ends 1.5 tabs past the centre; the lists column is half the grid
+   minus that. The % is resolved where the variable is used, against the grid.
+   📖 Learn: custom properties are substituted where they're used */
+:root {
+  --nav-tab-width: 104px;
+  --home-lists-width: calc(50% - var(--nav-tab-width) * 1.5);
+}
+.lg-segmented.nav-segmented { --lg-tab-width: var(--nav-tab-width); }
+
+/* Mobile segments trade room with the wordmark. While it reads "Richard Li",
+   they're just wide enough for "Transit" (the Experiments segment says "Exp…").
+   When it folds to "RL", they grow to fit "Experiments" with the room the name
+   gave up: the screen's width minus the bar's padding (32px), "RL" (40px), the
+   menu (40px), two gaps (12px) and 2px to spare = 126px, split three ways,
+   and no wider than 92px. "Experiments" needs 80px, so this works from
+   366px wide (126 + 3 × 80). Measured in Toronto Subway: a new font means
+   re-measuring "RL" and the labels.
+   Glisse's --lg-tab-width can't animate: to the browser an unregistered custom
+   property is just text, so it jumps from one value to the next. @property
+   registers our own --nav-segment-width as a <length>, which the browser can
+   tween, and Glisse's width reads from it. It's ours, not Glisse's, so no other
+   Glisse control is affected.
+   📖 Learn: @property, animating custom properties */
+@property --nav-segment-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 58px;
+}
+.lg-segmented.nav-segmented-mobile {
+  --nav-segment-width: 58px;
+  --lg-tab-width: var(--nav-segment-width);
+  /* the bar's morph timing (.mobile-bar), so this and the wordmark move as one */
+  transition: --nav-segment-width var(--bar-morph-duration) var(--bar-morph-ease);
+}
+/* Narrower than 366px, "Experiments" doesn't fit even beside "RL", so it stays "Exp…" */
+@media (min-width: 366px) {
+  .mobile-bar[data-compact] .lg-segmented.nav-segmented-mobile {
+    --nav-segment-width: min(92px, calc((100vw - 126px) / 3));
+  }
+}
+
+/* The desktop controls bubble: socials, a hairline, then settings. 40px tall,
+   the same as the segmented control beside it (size="lg"). */
+.controls-bubble {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.controls-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border-2);
+}
+
+/* Mobile: wordmark, nav and "…" menu in one bottom row, the nav centred as on desktop */
+.mobile-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  /* The morph's timing, shared by the wordmark fold and the segment widths so
+     they move as one. An ease-in-out that gathers speed (2% done after 25ms),
+     then lands quickly: 92% at 200ms, settled at 300ms. Apple's bar animations
+     start gently and stop crisply; the old curve started at full speed and
+     then crept through its last few percent for 300ms.
+     📖 Learn: cubic-bezier easing curves (try them at cubic-bezier.com) */
+  --bar-morph-duration: 0.3s;
+  --bar-morph-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mobile-bar > :first-child { justify-self: start; }
+.mobile-bar > :last-child { justify-self: end; }
+
+.mobile-bar .mobile-wordmark-link {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  /* The same radius as the glass pill around it. The iPad cursor's hover
+     highlight copies the link's own radius (8px when it has none), so without
+     this it draws a squarer shape inside the round pill. */
+  border-radius: 20px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Folding text. A .fold span squeezes to nothing (max-width 0) or opens to its
+   measured width (--fold-width, set in animated-header.tsx; 5em is a stand-in
+   until then). Two things fold while you scroll down (.mobile-bar[data-compact]):
+     the wordmark  R·[ichard ]·L·[i]          "Richard Li" → "RL"
+     a segment     Exp·[eriments]·[…]         "Exp…" → "Experiments"
+   The glass around each grows and shrinks with it, because it's as wide as its
+   text. Timing: --bar-morph-* on .mobile-bar.
+   📖 Learn: transitioning max-width, cubic-bezier easing */
+.fold {
+  display: inline-block;
+  overflow: hidden;
+  white-space: pre; /* keep the space in "ichard " */
+  max-width: var(--fold-width, 5em);
+  transition:
+    max-width var(--bar-morph-duration) var(--bar-morph-ease),
+    opacity 0.2s ease; /* letters fade a little quicker than they squeeze */
+}
+.mobile-bar[data-compact] .wordmark-fold,     /* scrolled: "RL" */
+.mobile-bar:not([data-compact]) .label-fold,  /* at rest: "Exp…" */
+.mobile-bar[data-compact] .label-ellipsis {   /* scrolled: no "…" */
+  max-width: 0;
+  opacity: 0;
+}
+@media (max-width: 365px) {
+  /* Too narrow for "Experiments" (see --nav-segment-width): keep "Exp…" */
+  .mobile-bar[data-compact] .label-fold { max-width: 0; opacity: 0; }
+  .mobile-bar[data-compact] .label-ellipsis { max-width: var(--fold-width, 1em); opacity: 1; }
+}
+/* inline-flex lines the folds up with "Exp": an inline-block that clips its
+   overflow sits on its bottom edge instead of the text's baseline */
+.morph-label { display: inline-flex; }
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .lg-segmented.nav-segmented-mobile { transition: none; }
+}
 
 /* ── Liquid glass pill ──────────────────────────────────────────── */
 .liquid-glass-pill {
@@ -503,7 +791,7 @@ h3 {
 /* ── Windows XP desktop font ─────────────────────────────────────── */
 /* The XP desktop (components/windows-xp/desktop.tsx) and its shutdown screens
    (app/xp/page.tsx) use XP's own UI font, not the
-   site's Toronto Subway. `*` is needed because headings don't inherit: the global h1
+   site's UI font. `*` is needed because headings don't inherit: the global h1
    rule sets SFCamera on them directly, and `.xp-desktop *` is more specific than `h1`.
    Inline styles (Notepad's Courier New) still win. Macs have no Segoe UI, so they
    fall back to Tahoma, which is what XP itself used. */
@@ -526,11 +814,11 @@ h3 {
 
 /* ── Navigation ─────────────────────────────────────────────────── */
 header {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
 }
 
 .nav-logo {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-size: 16px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -544,7 +832,7 @@ header {
 a:hover > .nav-logo { opacity: 0.6; }
 
 .nav-item {
-  font-family: 'Toronto Subway', 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -598,21 +886,9 @@ html.ipad-cursor-on .nav-item:hover { background: transparent; }
 .header-pill a:hover,
 .header-pill button:hover { color: var(--text); }
 
-.dark .header-pill {
-  background: linear-gradient(135deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.18) 100%);
-  border-color: rgba(255,255,255,0.18);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  box-shadow: 0 2px 20px rgba(0,0,0,0.2);
-}
-
-.light .header-pill {
-  background: linear-gradient(135deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.45) 100%);
-  border-color: rgba(255,255,255,0.6);
-  backdrop-filter: blur(4px) saturate(180%);
-  -webkit-backdrop-filter: blur(4px) saturate(180%);
-  box-shadow: 0 2px 20px rgba(0,0,0,0.12);
-}
+/* The mobile pill's background, border, blur and shadow used to live here. The
+   pill is a Glisse <Glass> now, which draws all of those itself; these rules
+   (.dark .header-pill beats .lg-glass on specificity) would have painted over it. */
 
 /* ── Animations ─────────────────────────────────────────────────── */
 @keyframes shimmer {
@@ -640,8 +916,11 @@ html.ipad-cursor-on .nav-item:hover { background: transparent; }
   100% { transform: scale(1) rotate(0deg); }
 }
 
+/* The mobile chat sheet floats --sheet-inset above the bottom of the screen (set
+   on the sheet from SHEET_INSET in animated-header.tsx), so it starts that much
+   further down to begin fully off screen. */
 @keyframes slideUpSheet {
-  from { transform: translateY(100%); }
+  from { transform: translateY(calc(100% + var(--sheet-inset, 0px))); }
   to   { transform: translateY(0); }
 }
 
@@ -775,8 +1054,16 @@ html.hc.light {
   --glass-bg: rgba(255, 255, 255, 0.97);
 }
 
+/* .lg-*: Glisse's glass surfaces, buttons, inputs and menus go solid in high contrast too.
+   The background shorthand also clears the lit rim Glisse draws as a background-image.
+   Not .lg-tab-lens: that's the segmented control's magnifying lens, a piece of glass
+   that lies over the selected label, so painting it solid would hide the label. */
 html.hc .liquid-glass-pill,
-html.hc .header-pill {
+html.hc .header-pill,
+html.hc .lg-glass:not(.lg-tab-lens),
+html.hc .lg-button,
+html.hc .lg-input,
+html.hc .lg-menu-surface {
   background: #000 !important;
   border: 2px solid #fff !important;
   backdrop-filter: none !important;
@@ -787,11 +1074,28 @@ html.hc .header-pill {
 }
 
 html.hc.light .liquid-glass-pill,
-html.hc.light .header-pill {
+html.hc.light .header-pill,
+html.hc.light .lg-glass:not(.lg-tab-lens),
+html.hc.light .lg-button,
+html.hc.light .lg-input,
+html.hc.light .lg-menu-surface {
   background: #fff !important;
   border: 2px solid #000 !important;
   color: #000 !important;
 }
+
+/* Glisse's canvas-painted glass sits above the element's own background, so it
+   would cover the solid fill above. The corner highlights go too: high contrast
+   has its own solid 2px borders. */
+html.hc .lg-drawn,
+html.hc :is(.glass-control, .lg-button, .lg-segmented-thumb, .spec-surface)::before,
+html.hc .lg-segmented::after { display: none !important; }
+
+/* Segmented control: a solid thumb, with the selected label in the opposite colour */
+html.hc .lg-segmented-thumb { background: #fff !important; }
+html.hc .lg-segmented .lg-tab[data-selected] { color: #000 !important; }
+html.hc.light .lg-segmented-thumb { background: #000 !important; }
+html.hc.light .lg-segmented .lg-tab[data-selected] { color: #fff !important; }
 
 html.hc .featured-card { box-shadow: none !important; border: 1px solid #fff !important; }
 html.hc.light .featured-card { border-color: #000 !important; }
@@ -1086,7 +1390,7 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   outline: none;
   color: var(--orb-text);
   caret-color: var(--orb-text);
-  font-family: 'Toronto Subway', sans-serif;
+  font-family: var(--font-ui);
   font-size: 15px;
 }
 /* The soft blinking caret shown while the orb is empty */
