@@ -3,7 +3,7 @@ import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 // Glisse liquid-glass components (experimental, see components/animated-header.tsx)
-import { Button, SearchField } from "glisse"
+import { Button, Glass, SearchField } from "glisse"
 import { StaggeredContent } from "@/components/staggered-content"
 
 export interface ContentfulPhoto {
@@ -185,15 +185,22 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "rgba(0,0,0,0.7)",
+            // 45%, not darker: the photo card below is glass, and glass only shows
+            // when there's something behind it to see through
+            background: "rgba(0,0,0,0.45)",
             backdropFilter: "blur(10px)",
             WebkitBackdropFilter: "blur(10px)",
           }}
         >
-          <div
+          {/* The photo card: Glisse regular glass, like the chat sheet, so the info
+              panel under the photo is frosted glass over the gallery instead of a
+              solid card. spec-surface adds the corner highlights and, in dark mode,
+              the darker glass that keeps the text readable (globals.css). */}
+          <Glass
+            variant="regular"
+            className="spec-surface"
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: "var(--card-bg)",
               borderRadius: 28,
               overflow: "hidden",
               width: isMobile ? "92vw" : "fit-content",
@@ -254,7 +261,7 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
                 ))}
               </div>
             </div>
-          </div>
+          </Glass>
         </div>,
         document.body
       )}
