@@ -1,8 +1,15 @@
 "use client"
 import { useState, useEffect, useRef } from "react"
+import type { CSSProperties, ComponentProps, ComponentType, ElementType, ReactNode } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { ArrowLeft, Home, X, Sun, Moon, Linkedin, Github, Mail, Contrast, MessageCircle, Volume2, VolumeX, Play } from "lucide-react"
+// Glisse: Apple-style "Liquid Glass" components (https://glisse.kelvinzhang.ca).
+// <Glass> is a plain <div> that refracts what's behind it; <Button> is a glass button;
+// <SegmentedControl> is iOS 26's segmented control; <Menu> is a glass pop-up menu.
+// Experimental: everything glass on this branch comes from here.
+import { Button, Glass, Menu, SegmentedControl } from "glisse"
+import type { MenuEntry } from "glisse"
+import { usePathname, useRouter } from "next/navigation"
+import { X, Sun, Moon, Linkedin, Github, Mail, Contrast, MessageCircle, Volume2, VolumeX, Play, ExternalLink } from "lucide-react"
 import dynamic from "next/dynamic"
 // The chat (markdown rendering, link cards, the chat logic) only downloads the
 // first time someone opens it, instead of on every page load with the header.
@@ -37,7 +44,7 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
         transform: "translateX(-50%)",
         background: "var(--card-bg)", border: "1px solid var(--border-2)",
         color: "var(--text-2)", fontSize: 11,
-        fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.04em",
+        fontFamily: "var(--font-ui)", letterSpacing: "0.04em",
         padding: "4px 8px", borderRadius: 8, whiteSpace: "nowrap",
         pointerEvents: "none", boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
         opacity: 0, transition: "opacity 0.12s",
@@ -74,7 +81,7 @@ function SoundPanel({ soundEnabled, onToggle, onClose }: { soundEnabled: boolean
     >
       {/* Mute toggle row */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 14px 8px" }}>
-        <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Sounds</span>
+        <span style={{ fontFamily: "var(--font-ui)", fontSize: 11, color: "var(--text-3)", letterSpacing: "0.06em", textTransform: "uppercase" }}>Sounds</span>
         <button
           onClick={onToggle}
           style={{
@@ -83,7 +90,7 @@ function SoundPanel({ soundEnabled, onToggle, onClose }: { soundEnabled: boolean
             background: soundEnabled ? "var(--surface-hover)" : "var(--surface)",
             border: "1px solid var(--border-2)",
             color: soundEnabled ? "var(--text)" : "var(--text-4)",
-            fontSize: 11, fontFamily: "'Toronto Subway', sans-serif",
+            fontSize: 11, fontFamily: "var(--font-ui)",
             cursor: "pointer", transition: "background 0.15s, color 0.15s",
           }}
         >
@@ -102,7 +109,7 @@ function SoundPanel({ soundEnabled, onToggle, onClose }: { soundEnabled: boolean
             width: "100%", padding: "7px 14px",
             background: "transparent", border: "none",
             color: "var(--text-2)", fontSize: 12,
-            fontFamily: "'Toronto Subway', sans-serif", letterSpacing: "0.02em",
+            fontFamily: "var(--font-ui)", letterSpacing: "0.02em",
             cursor: "pointer", textAlign: "left",
           }}
           // Hover background comes from the iPad cursor's platter (components/ipad-cursor.tsx)
@@ -119,12 +126,74 @@ import { useWindowsXP } from "@/contexts/windows-xp-context"
 import { useTheme } from "next-themes"
 import posthog from "posthog-js"
 
-interface NavItem {
-  href: string
-  label: string
-  external?: boolean
-  active?: boolean
+// ── Site links ──
+// The pages the segmented control switches between. `value` is what Glisse tracks as
+// selected; `href` makes each segment a real link (see NavSegmentedControl below).
+// `mobileLabel` replaces `label` in the phone bar. Glisse makes every segment as
+// wide as the longest label, and the phone bar can't fit three "Experiments"-wide
+// segments next to "Richard Li". So there it reads "Exp…" while the wordmark is
+// full, and grows into "Experiments" as the wordmark folds to "RL": the room the
+// name gives up goes to the segments (globals.css, .label-fold).
+// The "…" is aria-hidden, so screen readers always hear "Experiments".
+const NAV_LINKS: Array<{ value: string; label: string; href: string; mobileLabel?: ReactNode }> = [
+  { value: "home", label: "Home", href: "/" },
+  {
+    value: "experiments", label: "Experiments", href: "/experiments",
+    mobileLabel: (
+      <span className="morph-label">
+        Exp<span className="fold label-fold">eriments</span><span className="fold label-ellipsis" aria-hidden="true">…</span>
+      </span>
+    ),
+  },
+  { value: "transit", label: "Transit", href: "/transit/fanning" },
+]
+
+// Shared by the desktop controls bubble (as icon links) and the mobile "…" menu (as rows).
+// `event` is the name trackEvent has always logged for each one.
+const SOCIAL_LINKS = [
+  { platform: "email", label: "Email", event: "✉️ Email clicked", Icon: Mail, iconClass: "w-4 h-4", newTab: false,
+    href: "mailto:r575li@uwaterloo.ca?subject=Greetings!&body=Hi%20Richard%2C%0A%0A%0A%5BYour%20Name%5D" },
+  { platform: "github", label: "GitHub", event: "🐙 GitHub clicked", Icon: Github, iconClass: "w-4 h-4", newTab: true,
+    href: "https://github.com/RichardLi-1" },
+  { platform: "linkedin", label: "LinkedIn", event: "🔗 LinkedIn clicked", Icon: Linkedin, iconClass: "w-4 h-4", newTab: true,
+    href: "https://www.linkedin.com/in/richardli0/" },
+  // w-3.5, not w-4: this solid logo fills its whole box, while lucide's outlines have padding built in
+  { platform: "x", label: "X", event: "𝕏 X clicked", Icon: XLogo, iconClass: "w-3.5 h-3.5", newTab: true,
+    href: "https://x.com/transitfanner" },
+]
+
+function trackSocialClick(link: (typeof SOCIAL_LINKS)[number], location: string) {
+  trackEvent(link.event, { location })
+  posthog.capture("social_link_clicked", { platform: link.platform, location })
 }
+
+// The gap between the mobile chat sheet and the screen's sides and bottom, as
+// iOS 26's sheets float. Used for the sheet's position, its slide in and out,
+// and to lift the nav bar clear of it.
+const SHEET_INSET = 8
+
+// ── A segmented control that navigates ──
+// Glisse's SegmentedControl is made for picking an option: its TypeScript types only
+// allow { value, label } items, and each segment is a <button role="radio">.
+// But it shares its code with Glisse's TabBar, and that shared code draws any item
+// that has an `href` as a link instead, using the `link` component you pass (Next's
+// <Link> here). So the segments are real <a href> links, which gets back what a
+// button-based nav would lose:
+//   • Cmd/Ctrl/Shift-click opens a new tab (Glisse steps aside when a modifier is held)
+//   • Next prefetches each page, and links can be copied or read by screen readers,
+//     crawlers and the site's agent
+//   • dragging the thumb onto a segment and letting go clicks that segment's link
+// This alias only widens the types to say so. `as unknown as`: TypeScript refuses a
+// direct `as` between types it thinks don't overlap, and going through `unknown`
+// tells it we know better. The catch: we rely on something Glisse's types don't
+// promise (checked in glisse 1.0.2), so after upgrading Glisse, check the nav
+// segments are still <a> tags.
+// 📖 Learn: TypeScript type assertions, ComponentProps<typeof X>
+type NavSegmentedControlProps = Omit<ComponentProps<typeof SegmentedControl>, "items"> & {
+  items: Array<{ value: string; label: ReactNode; href: string }>
+  link?: ElementType
+}
+const NavSegmentedControl = SegmentedControl as unknown as ComponentType<NavSegmentedControlProps>
 
 // Props passed in by each page to customize the header's nav links and context
 interface AnimatedHeaderProps {
@@ -144,6 +213,10 @@ export function AnimatedHeader({
 
   // Tracks whether the user has scrolled past 10px — triggers the glass pill style on desktop
   const [isScrolled, setIsScrolled] = useState(false)
+  // Mobile only: true while you scroll down, which folds the wordmark from "Richard Li" to "RL"
+  const [isCompact, setIsCompact] = useState(false)
+  // The mobile bar, so its folding text can be measured (see the effect below)
+  const mobileBarRef = useRef<HTMLDivElement>(null)
   // True when viewport width < 768px — switches between desktop sticky header and mobile bottom pill
   const [isMobile, setIsMobile] = useState(false)
   // Prevents the theme toggle from rendering on the server (avoids hydration mismatch with next-themes)
@@ -190,6 +263,7 @@ export function AnimatedHeader({
 
   const audioRef = useRef<HTMLAudioElement>(null)
   const pathname = usePathname()
+  const router = useRouter() // for in-site links opened from the mobile menu
 
   // Play a navigation sound on every page transition except the very first load.
   // sessionStorage persists across navigations within a tab (unlike useRef, which resets on remount).
@@ -221,11 +295,38 @@ export function AnimatedHeader({
     return () => window.removeEventListener("resize", handleResize)
   }, [])
 
-  // Track scroll position to toggle the glass pill style on the desktop header
+  // Track scrolling. isScrolled turns on the desktop wordmark's glass;
+  // isCompact folds the mobile wordmark into "RL".
+  // isCompact follows the scroll *direction*, as iOS 26's bottom bars do: the bar
+  // shrinks while you scroll down and grows back when you scroll up or reach the top.
+  // `anchor` is the turning point: the furthest you've gone in the current direction.
+  // The bar only flips after 24px of travel back from it, so a small wobble of the
+  // finger doesn't make it flicker. `compact` mirrors the state inside this closure,
+  // where reading isCompact would give a stale value.
+  // 📖 Learn: stale closures in useEffect, hysteresis
   useEffect(() => {
     const scrollShell = document.querySelector<HTMLElement>(".app-scroll-shell")
     const getScrollTop = () => (scrollShell ? scrollShell.scrollTop : window.scrollY)
-    const handleScroll = () => setIsScrolled(getScrollTop() > 10)
+    let anchor = getScrollTop()
+    let compact = false
+
+    const handleScroll = () => {
+      const top = getScrollTop()
+      setIsScrolled(top > 10)
+
+      if (top < 40) {
+        // Near the top: always show the full name
+        compact = false
+        anchor = top
+      } else if (compact) {
+        if (top > anchor) anchor = top                      // still going down
+        else if (anchor - top > 24) { compact = false; anchor = top } // came back up
+      } else {
+        if (top < anchor) anchor = top                      // still going up
+        else if (top - anchor > 24) { compact = true; anchor = top }  // started down
+      }
+      setIsCompact(compact)
+    }
 
     handleScroll()
 
@@ -233,6 +334,25 @@ export function AnimatedHeader({
     scrollTarget.addEventListener("scroll", handleScroll, { passive: true })
     return () => scrollTarget.removeEventListener("scroll", handleScroll)
   }, [])
+
+  // Text in the mobile bar that folds away: "ichard " and "i" in the wordmark
+  // (leaving "RL"), and "eriments" / "…" in the Experiments segment. A fold animates
+  // max-width, and CSS can't animate to or from `auto`, so each fold's real width is
+  // measured here and handed to CSS as --fold-width (globals.css, .fold).
+  // The UI font is the system's, so it's ready at once; measuring again after
+  // document.fonts.ready only matters if the bar ever uses a web font again.
+  // 📖 Learn: why `auto` can't be transitioned, document.fonts.ready, scrollWidth
+  useEffect(() => {
+    if (!isMobile) return
+    const measure = () => {
+      mobileBarRef.current?.querySelectorAll<HTMLElement>(".fold").forEach((fold) => {
+        // scrollWidth is the text's full width, even while the fold is squeezed to 0
+        fold.style.setProperty("--fold-width", `${fold.scrollWidth}px`)
+      })
+    }
+    measure()
+    document.fonts.ready.then(measure)
+  }, [isMobile])
 
   // Close the sound panel when the user clicks anywhere outside of it
   useEffect(() => {
@@ -302,21 +422,6 @@ export function AnimatedHeader({
     }
   }, [isResizingChat, resizeStart])
 
-  // Builds the nav link list for the mobile pill.
-  // Always Home + any extra links the page passed in via the `rightLinks` prop (e.g. live demo, source repo).
-  const getNavItems = (): NavItem[] => {
-    return [
-      //{ href: "/", label: "Home" },
-      //{ href: "/#projects", label: "Projects" },
-      //{ href: "/experiments", label: "Experiments" }, // hidden on mobile so the pill fits; still in desktop nav
-      { href: "/transit/fanning", label: "Transit" },
-      //{ href: "/about", label: "About" },
-      ...rightLinks.map(l => ({ href: l.href, label: l.text, external: l.external })),
-    ]
-  }
-
-  const navItems = getNavItems()
-
   // Is this nav link the page we're on? (used to bold the current link)
   // Home must match exactly, since "/" is the start of every path. Other links match
   // their whole section, so /transit/hypo-maps still marks "Transit" (href /transit/fanning).
@@ -326,98 +431,105 @@ export function AnimatedHeader({
     return pathname.startsWith(section)
   }
 
+  // Which segment is lit: the NAV_LINKS entry for the section you're in, or none
+  // (null) on pages outside them, such as a project page. Glisse hides the thumb then.
+  const activeNav = NAV_LINKS.find((link) => isActiveLink(link.href))?.value ?? null
+
   // Return nothing if inside the project split-pane iframe
   if (isPanel) return null
 
-  // ── Mobile bottom pill ──
-  // This is a fixed pill pinned to the bottom of the viewport on mobile.
-  // It's a separate component defined inline so it can close over all the state above.
-  const PillNav = () => (
-    <nav aria-label="Site" className="header-pill max-w-xl mx-auto rounded-full backdrop-blur-xl border shadow-2xl h-[54px]">
-      <div className="flex items-center justify-between gap-2 p-3">
-        {/* Left side: "RL" logo on homepage, back arrow on detail pages, nothing otherwise */}
-        {isHomepage ? (
-          <Link href="/" style={{ fontFamily: "'Toronto Subway', 'Toronto Subway', sans-serif", fontSize: "14px", color: "var(--text)", textDecoration: "none" }}>
-            RL
-          </Link>
-        ) : (
-          <Link href={"/"} style={{ color: "var(--text-3)", display: "flex", alignItems: "center" }}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        )}
+  // ── Mobile bottom bar ──
+  // Three pieces of glass in one row, pinned to the bottom of the screen: the
+  // wordmark (folds to "RL" while you scroll down), the segmented nav, and a "…"
+  // menu holding the social links and settings.
+  // This is a plain function that returns JSX, called as {renderMobileBar()}, not
+  // a component used as <MobileBar />. A component defined inside AnimatedHeader is
+  // a brand-new component on every render, so React would throw the whole bar away
+  // and rebuild it whenever any state here changes (every scroll-direction flip).
+  // The fold animation and Glisse's segmented control both need the same elements
+  // to stay on screen to animate.
+  // 📖 Learn: why not to define components inside other components
+  const renderMobileBar = () => {
+    // Glisse's menu rows are buttons with an onSelect, not links, so links open from code
+    const openInNewTab = (url: string) => window.open(url, "_blank", "noopener,noreferrer")
 
-        {/* Right side: nav links + social icons + toggles */}
-        <div className="flex items-center gap-2">
-          {/* Nav links from getNavItems(), but drop LinkedIn/GitHub (hardcoded as icons below) and Contact */}
-          {navItems.filter(item => !["linkedin", "github", "contact"].includes(item.label.toLowerCase())).map((item, i) => (
-            <a
-              key={i}
-              href={item.href}
-              target={item.external ? "_blank" : undefined}
-              rel={item.external ? "noopener noreferrer" : undefined}
-              className="nav-item"
-              aria-current={isActiveLink(item.href) ? "page" : undefined}
-              style={{ fontSize: "14px", padding: "4px 8px", fontWeight: isActiveLink(item.href) ? "bold" : undefined }}
-            >
-              {/* Render a home icon instead of the word "Home" to save space */}
-              {item.label === "Home" ? <Home className="w-3 h-3" /> : item.label}
-            </a>
-          ))}
-          {/* Social icons — always shown regardless of page */}
-          <a onClick={() => { trackEvent("🔗 LinkedIn clicked", { location: "mobile pill" }); posthog.capture("social_link_clicked", { platform: "linkedin", location: "mobile pill" }) }} href="https://www.linkedin.com/in/richardli0/" target="_blank" rel="noopener noreferrer" className="nav-item" style={{ padding: "3px 4px" }} aria-label="LinkedIn"><Linkedin className="w-4 h-4" /></a>
-          <a onClick={() => { trackEvent("🐙 GitHub clicked", { location: "mobile pill" }); posthog.capture("social_link_clicked", { platform: "github", location: "mobile pill" }) }} href="https://github.com/RichardLi-1" target="_blank" rel="noopener noreferrer" className="nav-item" style={{ padding: "3px 4px" }} aria-label="GitHub"><Github className="w-4 h-4" /></a>
-          {/* Theme-dependent buttons only render after mount to avoid hydration mismatch */}
-          {mounted && (
-            <>
-              <button
-                onClick={() => { setTheme(theme === "dark" ? "light" : "dark"); trackEvent("🌓 Theme toggled", { from: theme ?? "dark", location: "mobile pill" }) }}
-                className="nav-item"
-                style={{ padding: "3px 4px" }}
-                aria-label="Toggle theme"
-              >
-                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-              <button
-                onClick={() => { toggleHighContrast(); trackEvent("◑ High contrast toggled", { location: "mobile pill" }) }}
-                className="nav-item"
-                style={{ padding: "3px 4px" }}
-                aria-label="Toggle high contrast"
-              >
-                <Contrast className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => { setIsChatOpen(true); trackEvent("💬 Chat opened", { location: "mobile pill" }) }}
-                className="nav-item"
-                style={{ padding: "3px 4px" }}
-                aria-label="Open chat"
-              >
-                <MessageCircle className="w-4 h-4" />
-              </button>
-              {/* Sound panel button — hidden for now
-              <div style={{ position: "relative" }}>
-                <button
-                  onClick={() => setShowSoundPanel(v => !v)}
-                  className="nav-item"
-                  style={{ padding: "4px 6px", color: soundEnabled ? "var(--text-2)" : "var(--text-4)" }}
-                  aria-label="Sound settings"
-                >
-                  {soundEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
-                </button>
-                {showSoundPanel && (
-                  <SoundPanel
-                    soundEnabled={soundEnabled}
-                    onToggle={toggleSound}
-                    onClose={() => setShowSoundPanel(false)}
-                  />
-                )}
-              </div>
-              */}
-            </>
-          )}
-        </div>
+    // Extra links a page passes in (e.g. a project's Website). yrhacks passes an
+    // empty href, which would open a blank tab, so empty ones are skipped.
+    const pageLinks: MenuEntry[] = rightLinks
+      .filter((link) => link.href !== "")
+      .map((link) => ({
+        label: link.text,
+        icon: <ExternalLink />,
+        onSelect: () => {
+          if (link.external) openInNewTab(link.href)
+          else router.push(link.href)
+        },
+      }))
+
+    const menuItems: MenuEntry[] = [
+      ...pageLinks,
+      ...(pageLinks.length > 0 ? ["separator" as const] : []),
+      {
+        label: "Ask Richard",
+        icon: <MessageCircle />,
+        onSelect: () => { setIsChatOpen(true); trackEvent("💬 Chat opened", { location: "mobile pill" }) },
+      },
+      "separator",
+      ...SOCIAL_LINKS.map((link) => ({
+        label: link.label,
+        icon: <link.Icon />,
+        onSelect: () => {
+          trackSocialClick(link, "mobile pill")
+          if (link.newTab) openInNewTab(link.href)
+          else window.location.href = link.href // mailto: opens the mail app
+        },
+      })),
+      "separator",
+      {
+        label: theme === "dark" ? "Light mode" : "Dark mode",
+        icon: theme === "dark" ? <Sun /> : <Moon />,
+        onSelect: () => { setTheme(theme === "dark" ? "light" : "dark"); trackEvent("🌓 Theme toggled", { from: theme ?? "dark", location: "mobile pill" }) },
+      },
+      {
+        label: "High contrast",
+        icon: <Contrast />,
+        onSelect: () => { toggleHighContrast(); trackEvent("◑ High contrast toggled", { location: "mobile pill" }) },
+      },
+      // Sound toggle — hidden for now, like the desktop sound panel button. Un-comment to re-enable.
+      // { label: soundEnabled ? "Mute sounds" : "Unmute sounds", icon: soundEnabled ? <VolumeX /> : <Volume2 />, onSelect: toggleSound },
+    ]
+
+    return (
+      // data-compact switches the fold on (globals.css, .mobile-bar[data-compact])
+      <div ref={mobileBarRef} className="mobile-bar max-w-xl mx-auto" data-compact={isCompact ? "" : undefined}>
+        {/* interactive: the glass lights up and swells under your finger, like an iOS control */}
+        <Glass interactive className="glass-control" style={{ borderRadius: 20 }}>
+          {/* Reads "Richard Li" to screen readers either way: the folded letters stay in the page */}
+          <Link href="/" className="nav-logo mobile-wordmark-link">
+            R<span className="fold wordmark-fold">{"ichard "}</span>L<span className="fold wordmark-fold">i</span>
+          </Link>
+        </Glass>
+
+        <nav aria-label="Site">
+          <NavSegmentedControl
+            className="nav-segmented-mobile"
+            size="lg"
+            // mobileLabel where there is one ("Exp…" ↔ "Experiments"), else the usual label
+            items={NAV_LINKS.map((link) => ({ value: link.value, href: link.href, label: link.mobileLabel ?? link.label }))}
+            value={activeNav}
+            link={Link}
+            // Glisse labels the control a radiogroup. These are links inside a <nav>,
+            // so clear that role: props given here are applied after Glisse's own.
+            role={undefined}
+          />
+        </nav>
+
+        {/* align="end": the menu grows from the button's right edge. It opens upward
+            by itself when there's no room below, as here at the bottom of the screen. */}
+        <Menu aria-label="Links and settings" align="end" items={menuItems} />
       </div>
-    </nav>
-  )
+    )
+  }
 
   return (
     <>
@@ -435,39 +547,49 @@ export function AnimatedHeader({
             ref={pillNavRef}
             className="fixed left-0 right-0 p-4 z-[70]"
             style={{
-              bottom: isChatOpen ? "50vh" : 0,
+              // With the chat open, sit just above the sheet: its 50vh plus the gap under it
+              bottom: isChatOpen ? `calc(50vh + ${SHEET_INSET}px)` : 0,
               transition: "bottom 0.32s cubic-bezier(0.32, 0.72, 0, 1)",
             }}
           >
-            <PillNav />
+            {renderMobileBar()}
           </div>
         </div>
       )}
 
       {/* ── Chat window: bottom sheet on mobile, draggable window on desktop ── */}
       {isChatOpen && isMobile && (
-        // Mobile: fixed bottom sheet, slides up to cover the bottom half of the screen.
+        // Mobile: a bottom sheet that slides up over the bottom half of the screen.
         // z-index 62 keeps it above page content but below the pill nav (z-index 70).
-        // borderRadius only on top corners — it's flush with the bottom edge.
-        <div
+        // It floats like an iOS 26 sheet: SHEET_INSET in from the sides and bottom,
+        // rounded all the way round. 36px corners follow the curve of the phone's
+        // screen (about 44px on iPhones, minus the 8px gap), as iOS's concentric
+        // corners do.
+        // variant="regular" is Glisse's version of Apple's regular glass: translucent,
+        // frosted (16px) so text on it stays readable over anything. It used to be
+        // painted over with the site's 85%-opaque --glass-bg, which made it a solid card.
+        // No inline backdropFilter or background shorthand: Glisse draws its
+        // refraction and lit rim in those, so overriding them would switch the glass off.
+        <Glass
           ref={mobileSheetRef}
+          variant="regular"
+          className="spec-surface" // corner highlights (globals.css)
           data-agent-ignore // the agent never points at the chat itself (lib/agent-page-map.ts)
           style={{
             position: "fixed",
-            bottom: 0, left: 0,
-            width: "100%",
+            bottom: SHEET_INSET, left: SHEET_INSET,
+            width: `calc(100% - ${SHEET_INSET * 2}px)`,
             height: "50vh",
             zIndex: 62,
             display: "flex", flexDirection: "column",
-            background: "var(--glass-bg)",
-            backdropFilter: "blur(20px) saturate(160%)",
-            WebkitBackdropFilter: "blur(20px) saturate(160%)",
-            border: "1px solid var(--border-2)",
-            borderRadius: "20px 20px 0 0",
-            boxShadow: "0 -8px 40px rgba(0,0,0,0.35)",
+            borderRadius: 36,
+            boxShadow: "0 8px 40px rgba(0,0,0,0.25)",
             overflow: "hidden",
+            // slideUpSheet (globals.css) starts the sheet this far below its resting
+            // place, so it begins fully off screen
+            "--sheet-inset": `${SHEET_INSET}px`,
             animation: "slideUpSheet 0.32s cubic-bezier(0.32, 0.72, 0, 1)",
-          }}
+          } as CSSProperties} // the cast lets a CSS variable sit among normal style keys
         >
           {/* Title bar — swipe down here to dismiss the sheet.
               Touch handlers update the sheet + pill transforms directly via refs (no setState)
@@ -505,7 +627,7 @@ export function AnimatedHeader({
                 // Animate out, then actually close
                 if (mobileSheetRef.current) {
                   mobileSheetRef.current.style.transition = `transform 0.28s ${dismiss}`
-                  mobileSheetRef.current.style.transform = "translateY(100%)"
+                  mobileSheetRef.current.style.transform = `translateY(calc(100% + ${SHEET_INSET}px))`
                 }
                 if (pillNavRef.current) {
                   pillNavRef.current.style.transition = `transform 0.28s ${dismiss}`
@@ -540,29 +662,25 @@ export function AnimatedHeader({
             }}
           >
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 13, color: "var(--text)", letterSpacing: "0.03em" }}>Richard</span>
-              <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 11, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>
+              <span style={{ fontFamily: "var(--font-ui)", fontSize: 13, color: "var(--text)", letterSpacing: "0.03em" }}>Richard</span>
+              <span style={{ fontFamily: "var(--font-ui)", fontSize: 11, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>
             </div>
-            <button
-              onClick={() => setIsChatOpen(false)}
-              className="nav-item"
-              style={{ padding: "4px 6px", cursor: "pointer" }}
-              aria-label="Close chat"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {/* A Glisse glass button: icon only, so it's a 40px circle (like an iOS sheet's X) */}
+            <Button icon={<X className="w-4 h-4" />} onClick={() => setIsChatOpen(false)} aria-label="Close chat" />
           </div>
           <div style={{ flex: 1, overflow: "hidden", padding: "16px 18px", minHeight: 0 }}>
             <ChatBox fullHeight />
           </div>
-        </div>
+        </Glass>
       )}
 
       {isChatOpen && !isMobile && (
         // Desktop: draggable + resizable floating window (unchanged behaviour)
-        <div
+        // A Glisse <Glass> window in the same regular glass as the mobile sheet above.
+        <Glass
+          variant="regular"
           data-agent-ignore // the agent never points at the chat itself (lib/agent-page-map.ts)
-          className="squircle"
+          className="squircle spec-surface"
           style={{
             position: "fixed",
             left: chatPos.x,
@@ -571,15 +689,11 @@ export function AnimatedHeader({
             width: chatSize.w,
             height: chatSize.h,
             display: "flex", flexDirection: "column",
-            background: "var(--glass-bg)",
-            backdropFilter: "blur(24px) saturate(180%)",
-            WebkitBackdropFilter: "blur(24px) saturate(180%)",
-            border: "1px solid var(--border-2)",
             boxShadow: "0 24px 60px rgba(0,0,0,0.4)",
             overflow: "hidden",
             // Disable text selection while dragging/resizing to avoid accidental highlights
             userSelect: isDraggingChat || isResizingChat ? "none" : "auto",
-          }}
+          } as CSSProperties}
         >
           {/* Title bar — mousedown here starts a drag */}
           <div
@@ -597,19 +711,16 @@ export function AnimatedHeader({
             }}
           >
             <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 14, color: "var(--text)"}}>Richard</span>
-              {/* <span style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: 10, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>8*/}
+              <span style={{ fontFamily: "var(--font-ui)", fontSize: 14, color: "var(--text)"}}>Richard</span>
+              {/* <span style={{ fontFamily: "var(--font-ui)", fontSize: 10, color: "var(--text-4)", letterSpacing: "0.04em" }}>Powered by Claude Haiku</span>8*/}
             </div>
             {/* stopPropagation prevents the close button click from also starting a drag */}
-            <button
+            <Button
+              icon={<X className="w-4 h-4" />}
               onMouseDown={e => e.stopPropagation()}
               onClick={() => setIsChatOpen(false)}
-              className="nav-item"
-              style={{ padding: "4px 6px", cursor: "pointer" }}
               aria-label="Close chat"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            />
           </div>
           {/* Chat body — flex: 1 so it fills remaining height; minHeight: 0 prevents flex overflow */}
           <div style={{ flex: 1, overflow: "hidden", padding: "16px 18px", minHeight: 0 }}>
@@ -630,11 +741,11 @@ export function AnimatedHeader({
               borderBottomRightRadius: 20,
             }}
           />
-        </div>
+        </Glass>
       )}
 
       {/* ── Desktop: sticky top header ── */}
-      {/* Not shown on mobile — PillNav handles mobile instead */}
+      {/* Not shown on mobile — renderMobileBar() handles mobile instead */}
       {!isMobile && (
         <header
           className="sticky top-0 z-50"
@@ -642,103 +753,96 @@ export function AnimatedHeader({
             height: "64px",
             display: "flex",
             alignItems: "center",
-            // Hide the bottom border once scrolled — the glass pill provides enough visual separation
-            borderBottom: isScrolled ? "0px" : "1px solid var(--border-2)",
+            // No bottom border: the glass pills separate the header from the page on their own
           }}
         >
-          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", height: "100%", padding: "0 32px" }}>
-            {/* ── Left pill: wordmark ── */}
-            {/* Gains a glass background + border when the user scrolls */}
-            {/* The Link *is* the pill (not just the text), so the iPad pointer's
-                platter takes the pill's shape and the whole pill is clickable */}
-            <Link href="/" style={{
-              textDecoration: "none",
-              display: "flex",
-              alignItems: "center",
-              gap: "10px",
-              padding: "8px 12px",
-              borderRadius: "20px",
-              border: isHighContrast ? "2px solid var(--text)" : isScrolled ? "1px solid rgba(255,255,255,0.18)" : "1px solid transparent",
-              background: isHighContrast ? "var(--bg)" : isScrolled ? "var(--pill-bg-scrolled)" : "transparent",
-              backdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              WebkitBackdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              boxShadow: isHighContrast ? "none" : isScrolled ? "0 2px 20px rgba(0,0,0,0.2)" : "none",
-              transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
-            }}>
-              <span className="nav-logo">Richard Li</span>
-            </Link>
+          {/* Three columns, after wallwave's top bar: wordmark left, nav centred on the
+              window, controls right (globals.css, .desktop-bar) */}
+          <div className="desktop-bar">
+            {/* ── Left: wordmark ── */}
+            {/* A Glisse <Glass> pill that only shows its glass once you scroll:
+                data-resting hides it at the top of the page (globals.css). The
+                <Glass> stays mounted either way, so nothing inside re-renders from
+                scratch when you cross the scroll threshold. High contrast is handled
+                by the html.hc rules in globals.css. */}
+            <Glass data-resting={isScrolled ? undefined : ""} className="glass-control" style={{ borderRadius: 20 }}>
+              {/* The Link fills the pill (not just the text), so the iPad pointer's
+                  platter takes the pill's shape and the whole pill is clickable */}
+              <Link href="/" style={{
+                textDecoration: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "8px 12px",
+                borderRadius: "20px",
+              }}>
+                <span className="nav-logo">Richard Li</span>
+              </Link>
+            </Glass>
 
-            {/* ── Right pill: nav links + icon buttons + toggles ── */}
-            {/* Desktop nav is hardcoded (Home, Work, Transit) — it doesn't use getNavItems() */}
+            {/* ── Centre: the nav, as an iOS segmented control ── */}
             {/* <nav>: marks these as the site navigation for screen readers and AI agents */}
             <nav aria-label="Site">
-            <ul style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "4px",
-              listStyle: "none",
-              margin: 0,
-              padding: "8px 12px",
-              borderRadius: "20px",
-              border: isHighContrast ? "2px solid var(--text)" : isScrolled ? "1px solid rgba(255,255,255,0.18)" : "1px solid transparent",
-              background: isHighContrast ? "var(--bg)" : isScrolled ? "var(--pill-bg-scrolled)" : "transparent",
-              backdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              WebkitBackdropFilter: isHighContrast ? "none" : isScrolled ? "var(--pill-backdrop-blur)" : "none",
-              boxShadow: isHighContrast ? "none" : isScrolled ? "0 2px 20px rgba(0,0,0,0.2)" : "none",
-              transition: "border-color 0.2s, box-shadow 0.2s, background 0.2s",
-            }}>
-              {[
-                { href: "/", label: "Home" },
-                // { href: "/#projects", label: "Projects" },
-                { href: "/experiments", label: "Experiments" },
-                { href: "/transit/fanning", label: "Transit" },
-                // { href: "/about", label: "About" },
-              ].map((item, i) => (
-                <li key={i}>
-                  {/* aria-current tells screen readers this link is the page you're on */}
-                  <a
-                    href={item.href}
-                    className="nav-item"
-                    aria-current={isActiveLink(item.href) ? "page" : undefined}
-                    style={{ fontWeight: isActiveLink(item.href) ? "bold" : undefined }}
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-              <li style={{ display: "flex", alignItems: "center", gap: "2px" }}>
-                <Tip label="Email"><a onClick={() => { trackEvent("✉️ Email clicked", { location: "desktop nav" }); posthog.capture("social_link_clicked", { platform: "email", location: "desktop nav" }) }} href="mailto:r575li@uwaterloo.ca?subject=Greetings!&body=Hi%20Richard%2C%0A%0A%0A%5BYour%20Name%5D" className="nav-item" style={{ padding: "4px 8px" }} aria-label="Email"><Mail className="w-4 h-4" /></a></Tip>
-                <Tip label="GitHub"><a onClick={() => { trackEvent("🐙 GitHub clicked", { location: "desktop nav" }); posthog.capture("social_link_clicked", { platform: "github", location: "desktop nav" }) }} href="https://github.com/RichardLi-1" target="_blank" rel="noopener noreferrer" className="nav-item" style={{ padding: "4px 8px" }} aria-label="GitHub"><Github className="w-4 h-4" /></a></Tip>
-                <Tip label="LinkedIn"><a onClick={() => { trackEvent("🔗 LinkedIn clicked", { location: "desktop nav" }); posthog.capture("social_link_clicked", { platform: "linkedin", location: "desktop nav" }) }} href="https://www.linkedin.com/in/richardli0/" target="_blank" rel="noopener noreferrer" className="nav-item" style={{ padding: "4px 8px" }} aria-label="LinkedIn"><Linkedin className="w-4 h-4" /></a></Tip>
-              </li>
-              {/* Theme-dependent buttons only render after mount */}
-              {mounted && (
-                <>
-                  <li>
-                    <Tip label={theme === "dark" ? "Light mode" : "Dark mode"}>
-                {/* w-3.5, not w-4: this solid logo fills its whole box, while lucide's outlines have padding built in, so 14px looks the same size as its neighbours */}
-                <Tip label="X"><a onClick={() => { trackEvent("𝕏 X clicked", { location: "desktop nav" }); posthog.capture("social_link_clicked", { platform: "x", location: "desktop nav" }) }} href="https://x.com/transitfanner" target="_blank" rel="noopener noreferrer" className="nav-item" style={{ padding: "4px 8px" }} aria-label="X"><XLogo className="w-3.5 h-3.5" /></a></Tip>
-                      <button onClick={() => { handleThemeToggle(); trackEvent("🌓 Theme toggled", { from: theme ?? "dark", location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Toggle theme">
-                        <span style={{ display: "inline-block", animation: themeBounce ? "iconBounce 0.4s cubic-bezier(0.34,1.56,0.64,1)" : "none" }}>
-                          {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                        </span>
-                      </button>
+              <NavSegmentedControl
+                className="nav-segmented"
+                size="lg"
+                items={NAV_LINKS}
+                value={activeNav}
+                link={Link}
+                // Glisse labels the control a radiogroup. These are links inside a <nav>,
+                // so clear that role: props given here are applied after Glisse's own.
+                role={undefined}
+              />
+            </nav>
+
+            {/* ── Right: social links + settings, on their own piece of glass ── */}
+            <Glass className="glass-control" style={{ borderRadius: 20 }}>
+              <ul className="controls-bubble">
+                {SOCIAL_LINKS.map((link) => (
+                  <li key={link.platform}>
+                    <Tip label={link.label}>
+                      <a
+                        onClick={() => trackSocialClick(link, "desktop nav")}
+                        href={link.href}
+                        target={link.newTab ? "_blank" : undefined}
+                        rel={link.newTab ? "noopener noreferrer" : undefined}
+                        className="nav-item"
+                        style={{ padding: "4px 8px" }}
+                        aria-label={link.label}
+                      >
+                        <link.Icon className={link.iconClass} />
+                      </a>
                     </Tip>
                   </li>
-                  <li>
-                    <Tip label="High contrast">
-                      <button onClick={() => { toggleHighContrast(); trackEvent("◑ High contrast toggled", { location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Toggle high contrast">
-                        <Contrast className="w-4 h-4" />
-                      </button>
-                    </Tip>
-                  </li>
-                  <li>
-                    <Tip label="Ask Richard">
-                      <button onClick={() => { isChatOpen ? setIsChatOpen(false) : setIsChatOpen(true); trackEvent("💬 Chat opened", { location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Open chat">
-                        <MessageCircle className="w-4 h-4" />
-                      </button>
-                    </Tip>
-                  </li>
+                ))}
+                {/* A hairline between the links out and the settings */}
+                <li aria-hidden="true" className="controls-divider" />
+                {/* Theme-dependent buttons only render after mount */}
+                {mounted && (
+                  <>
+                    <li>
+                      <Tip label={theme === "dark" ? "Light mode" : "Dark mode"}>
+                        <button onClick={() => { handleThemeToggle(); trackEvent("🌓 Theme toggled", { from: theme ?? "dark", location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Toggle theme">
+                          <span style={{ display: "inline-block", animation: themeBounce ? "iconBounce 0.4s cubic-bezier(0.34,1.56,0.64,1)" : "none" }}>
+                            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                          </span>
+                        </button>
+                      </Tip>
+                    </li>
+                    <li>
+                      <Tip label="High contrast">
+                        <button onClick={() => { toggleHighContrast(); trackEvent("◑ High contrast toggled", { location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Toggle high contrast">
+                          <Contrast className="w-4 h-4" />
+                        </button>
+                      </Tip>
+                    </li>
+                    <li>
+                      <Tip label="Ask Richard">
+                        <button onClick={() => { isChatOpen ? setIsChatOpen(false) : setIsChatOpen(true); trackEvent("💬 Chat opened", { location: "desktop nav" }) }} className="nav-item" style={{ padding: "4px 6px" }} aria-label="Open chat">
+                          <MessageCircle className="w-4 h-4" />
+                        </button>
+                      </Tip>
+                    </li>
                   {/* Sound panel button — hidden for now
                   <li style={{ position: "relative" }}>
                     <Tip label={soundEnabled ? "Sounds" : "Sounds (muted)"}>
@@ -762,8 +866,8 @@ export function AnimatedHeader({
                   */}
                 </>
               )}
-            </ul>
-            </nav>
+              </ul>
+            </Glass>
           </div>
         </header>
       )}
