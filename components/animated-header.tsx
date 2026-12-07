@@ -297,34 +297,26 @@ export function AnimatedHeader({
 
   // Track scrolling. isScrolled turns on the desktop wordmark's glass;
   // isCompact folds the mobile wordmark into "RL".
-  // isCompact follows the scroll *direction*, as iOS 26's bottom bars do: the bar
-  // shrinks while you scroll down and grows back when you scroll up or reach the top.
-  // `anchor` is the turning point: the furthest you've gone in the current direction.
-  // The bar only flips after 24px of travel back from it, so a small wobble of the
-  // finger doesn't make it flicker. `compact` mirrors the state inside this closure,
-  // where reading isCompact would give a stale value.
+  // The bar folds once you've scrolled down a little and stays folded until you're
+  // back at the very top: scrolling up partway doesn't unfold it.
+  // Two thresholds, not one: it folds past 48px but only unfolds at 8px or less.
+  // Between them it keeps whatever it was, so a page resting right on a threshold
+  // can't make it flicker. The 8px of slack covers iOS's rubber-band bounce and
+  // fractional scroll positions, so "the top" doesn't have to be exactly 0.
+  // `compact` mirrors the state inside this closure, where reading isCompact would
+  // give a stale value.
   // 📖 Learn: stale closures in useEffect, hysteresis
   useEffect(() => {
     const scrollShell = document.querySelector<HTMLElement>(".app-scroll-shell")
     const getScrollTop = () => (scrollShell ? scrollShell.scrollTop : window.scrollY)
-    let anchor = getScrollTop()
     let compact = false
 
     const handleScroll = () => {
       const top = getScrollTop()
       setIsScrolled(top > 10)
 
-      if (top < 40) {
-        // Near the top: always show the full name
-        compact = false
-        anchor = top
-      } else if (compact) {
-        if (top > anchor) anchor = top                      // still going down
-        else if (anchor - top > 24) { compact = false; anchor = top } // came back up
-      } else {
-        if (top < anchor) anchor = top                      // still going up
-        else if (top - anchor > 24) { compact = true; anchor = top }  // started down
-      }
+      if (top <= 8) compact = false      // back at the top: full name
+      else if (top > 48) compact = true  // scrolled down: "RL"
       setIsCompact(compact)
     }
 
