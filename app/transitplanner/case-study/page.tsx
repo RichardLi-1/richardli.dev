@@ -1,5 +1,9 @@
 "use client"
 import { AnimatedPage } from "@/components/animated-page"
+import { TransitPlannerModels } from "@/components/transit-planner-models"
+import { TransitPlannerCouncilGraph } from "@/components/transit-planner-diagrams/council-graph"
+import { TransitPlannerArchitecture } from "@/components/transit-planner-diagrams/architecture"
+import { ThemedImage } from "@/components/themed-image"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
@@ -41,7 +45,6 @@ const QUOTES: { problem: Quote | null; results: Quote | null } = {
   problem: null,
   results: null,
 }
-
 export default function TransitPlannerCaseStudyPage() {
   usePageViewTracker()
   useEndSlowdownScroll() // experimental: scrolling eases off near the bottom
@@ -76,9 +79,6 @@ export default function TransitPlannerCaseStudyPage() {
           sidebar={
             <>
               <ShareButtons title="Transit Planner" />
-              <SidebarField label="About Transit Planner">
-                An AI-powered transit planning sandbox, live at transitplanner.app.
-              </SidebarField>
               <SidebarField label="Category">Web App</SidebarField>
               <SidebarField label="Timeline">2026 - Present</SidebarField>
               <SidebarField label="Team">Fiona Fang, Evan Yang, Christopher Stevers, and me</SidebarField>
@@ -149,6 +149,11 @@ export default function TransitPlannerCaseStudyPage() {
               isochrones, gravity-model ridership, and equity and travel-time scoring, all built on
               Statistics Canada dissemination-block population data in PostGIS.
             </p>
+            <ThemedImage
+              light="/images/projects/transitplanner/layers-transit-deserts-light.webp"
+              dark="/images/projects/transitplanner/layers-transit-deserts-dark.webp"
+              alt="The Layers menu open with the Transit deserts overlay on, shading underserved, populated areas of Toronto"
+            />
             <p>
               On top of that sits a six-agent AI council, an 11-node StateGraph with two planners and
               one NIMBY. The naive approach would be letting each member describe its route in prose.
@@ -157,10 +162,52 @@ export default function TransitPlannerCaseStudyPage() {
               against a schema that keeps routes between 6 and 20 stops with real{" "}
               <code className="text-sm">[lng, lat]</code> pairs.
             </p>
+            <TransitPlannerCouncilGraph />
             <p>
               The agentic map assistant goes a step further. It can fly to and circle areas on the map,
               read census data, and drop pins, which makes it useful for spotting service gaps.
             </p>
+            <p>
+              Ask a question in plain language and it acts on the map: here, flying to Mississauga and
+              pinning Square One. It&apos;s still in beta, so turn on Ask AI in Settings to try it.
+            </p>
+            <CaseStudyImage
+              src="/images/projects/transitplanner/ask-ai-panel.webp"
+              alt="The Ask AI panel open over a map of Toronto's transit network, with suggested questions about coverage gaps"
+              width={1600}
+              height={1000}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-auto"
+            />
+            <CaseStudyImage
+              src="/images/projects/transitplanner/ask-ai-map.webp"
+              alt="After a request in Ask AI, the map has zoomed in to Mississauga with a labelled pin on Square One Shopping Centre"
+              width={1600}
+              height={1000}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-auto"
+            />
+          </section>
+
+          {/* ── Architecture ── */}
+          <section className="mt-16 space-y-5" style={{ color: "var(--text-2)" }}>
+            <BracketLabel>The architecture</BracketLabel>
+            <h2 className="text-2xl" style={{ color: "var(--text)" }}>One app, one set of numbers</h2>
+            <p>
+              Everything runs in a single Next.js app on Vercel. Ask AI and the council call models
+              through the same provider layer and read the same grounded tool registry, so the map, the
+              assistant, and the council can&apos;t disagree about who lives where.
+            </p>
+            <TransitPlannerArchitecture />
+          </section>
+
+          {/* ── Models ── */}
+          <section className="mt-16 space-y-5" style={{ color: "var(--text-2)" }}>
+            <BracketLabel>The models</BracketLabel>
+            <h2 className="text-2xl" style={{ color: "var(--text)" }}>The math under the map</h2>
+            <TransitPlannerModels />
           </section>
 
           {/* ── Results ── */}
@@ -191,6 +238,13 @@ export default function TransitPlannerCaseStudyPage() {
                 This mode dispatches hundreds of AI agents to act as commuters. Eventually it will be a
                 tool the council members can use.
               </p>
+              <div className="mt-4">
+                <ThemedImage
+                  light="/images/projects/transitplanner/simulation-agents-light.webp"
+                  dark="/images/projects/transitplanner/simulation-agents-dark.webp"
+                  alt="The agent simulation animating 470 commuters across the TTC network at 5:17pm, coloured by income, with accessibility results in the side panel"
+                />
+              </div>
             </div>
             <div>
               <h3 className="text-lg" style={{ color: "var(--text)" }}>More map overlays</h3>
