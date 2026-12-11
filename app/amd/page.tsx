@@ -302,7 +302,10 @@ export default function AMDPage() {
               <CaseStudyImage
                 src="/images/projects/amd/take-our-kids-to-work-day.webp"
                 alt="Richard speaking into a microphone to a row of seated grade 9 students at AMD, with another intern beside him and a Radeon wall behind them"
-                // Same setup as team-lunch below: reserve the image's box, load only near the viewport
+                // width/height reserve the image's box before the file loads, so the text
+                // around it doesn't jump. CSS (w-full h-auto) still sets the real size.
+                // loading="lazy" only downloads it when it's about to scroll into view.
+                // 📖 Learn: Cumulative Layout Shift: https://web.dev/articles/cls
                 width={1600}
                 height={1020}
                 loading="lazy"
@@ -341,21 +344,7 @@ export default function AMDPage() {
 
 
           <StaggeredContent delay={450}>
-            <h3 className="font-semibold mt-4 mb-2 text-lg">Team lunch</h3>
-            <CaseStudyImage
-              src="/images/projects/amd/team-lunch.webp"
-              alt="Lunch with team"
-              // width/height reserve the 4:3 space before the file loads, so the
-              // text above doesn't jump. CSS (w-full h-auto) still sets the real size.
-              // 📖 Learn: Cumulative Layout Shift — https://web.dev/articles/cls
-              width={1600}
-              height={1200}
-              // Bottom of the page, so only download it when it's about to scroll into view
-              loading="lazy"
-              className="w-full h-auto squircle rounded-lg"
-              style={{ borderRadius: 16 }}
-            />
-            <p className="mt-8 mb-4">
+            <p className="mb-4">
               AMD was one of the best organization communities I've been a part of, and I'll never forget my experience.
             </p>
           </StaggeredContent>

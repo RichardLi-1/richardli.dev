@@ -4,7 +4,6 @@ import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
-import { CaseStudyImage } from "@/components/case-study-image"
 import { AmdAtmosphere } from "@/components/amd-atmosphere"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { useEndSlowdownScroll } from "@/hooks/use-end-slowdown-scroll"
@@ -168,15 +167,6 @@ export default function AMDCaseStudyPage() {
           </section>
 
           <KeyResults eyebrow="So far" stats={STATS} />
-
-          <CaseStudyImage
-            src="/images/projects/amd/team-lunch.webp"
-            alt="Lunch with team"
-            width={1600}
-            height={1200}
-            loading="lazy"
-            className="mt-4 h-auto w-full"
-          />
 
           <PullQuote quote={QUOTES.results} slot="results" />
         </StoryBody>

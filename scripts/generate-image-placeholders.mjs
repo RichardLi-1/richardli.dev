@@ -75,7 +75,7 @@ for (const file of files) {
     }
     const tinyHeight = Math.max(1, Math.round((TINY_WIDTH * height) / width))
     const tiny = await sharp(file).rotate().resize(TINY_WIDTH, tinyHeight, { fit: "fill" }).webp({ quality: 60 }).toBuffer()
-    // Key = the path the page uses in src, e.g. "/images/projects/amd/team-lunch.webp"
+    // Key = the path the page uses in src, e.g. "/images/projects/amd/pc-build.webp"
     const src = "/" + path.relative(PUBLIC_DIR, file).split(path.sep).join("/")
     placeholders[src] = { w: width, h: height, blur: blurSvg(tiny.toString("base64"), TINY_WIDTH, tinyHeight) }
   } catch (err) {
