@@ -5,13 +5,13 @@ import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
 import { X, ArrowUpRight, Lock, Users } from "lucide-react"
-import { useState, useEffect, type CSSProperties } from "react"
+import { Fragment, useState, useEffect, useRef, type CSSProperties } from "react"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { RelatedProjects } from "@/components/related-projects"
 import { useIsPanel } from "@/hooks/use-is-panel"
 import { CaseStudyNav } from "@/components/case-study-nav"
 import { CollapsibleDetails, itemVariants } from "@/components/collapsible-details"
-import { motion } from "framer-motion"
+import { motion, useInView } from "framer-motion"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
 import { AmdAtmosphere } from "@/components/amd-atmosphere"
 import { CaseStudyImage } from "@/components/case-study-image"
@@ -73,9 +73,77 @@ function ContextDotsIcon({ className, style }: IconProps) {
   )
 }
 
+// The next three are for the last three takeaways. lucide does have Scaling,
+// Megaphone and Brain icons, but these are drawn to match the two above and to
+// carry each takeaway's idea (the brain is missing a piece).
+
+/** A small box with an arrow growing out of it into a big box: start small, then scale up. */
+function ScaleUpIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      <rect x="3" y="14" width="7" height="7" rx="1" /> {/* the small start */}
+      {/* The big box. Its outline stops short at the bottom-left corner, where the small box sits. */}
+      <path d="M3 10V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+      <path d="M11 13l6-6" /> {/* arrow shaft */}
+      <path d="M12 7h5v5" /> {/* arrow head */}
+    </svg>
+  )
+}
+
+/** A megaphone: owning a project means doing its outreach too. */
+function MegaphoneIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      {/* Mouthpiece on the left, cone opening to the right */}
+      <path d="M3 10.5v3A1.5 1.5 0 0 0 4.5 15H6l8 4.5v-15L6 9H4.5A1.5 1.5 0 0 0 3 10.5z" />
+      <path d="M6 9v6" /> {/* where the mouthpiece meets the cone */}
+      <path d="M7.5 15.5 9 20" /> {/* handle */}
+      {/* Two sound waves: arcs whose ends sit straight above and below each other */}
+      <path d="M17.5 9.5a3.5 3.5 0 0 1 0 5" />
+      <path d="M20.5 7a7 7 0 0 1 0 10" />
+    </svg>
+  )
+}
+
+/** A brain whose top-right lobe has broken off and is drifting away: thinking handed off to AI. */
+function BrainDriftIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      {/* Left half: a chain of small arcs, each one a bump of the brain's outline */}
+      <path d="M12 6a2.5 2.5 0 0 0-5 0a2.5 2.5 0 0 0-2.5 4.5a2.5 2.5 0 0 0 .5 5a3 3 0 0 0 7 2.5" />
+      {/* Right half: the mirror image (sweep flag 1 instead of 0), minus the top-right bump */}
+      <path d="M12 6a2.5 2.5 0 0 1 2.5-2.5" />
+      <path d="M19.5 10.5a2.5 2.5 0 0 1-.5 5a3 3 0 0 1-7 2.5" />
+      <path d="M12 6v12" /> {/* the line between the two halves */}
+      {/* The missing bump, as two pieces drifting off */}
+      <circle cx="18.5" cy="5.5" r="1" />
+      <circle cx="21.5" cy="2.5" r="0.5" />
+    </svg>
+  )
+}
+
+// The words that fall off the line when the "Avoiding AI brain offloading" takeaway is hovered
+// (.takeaway-fall-word in app/globals.css). Each one drops 70ms after the one
+// before it and tilts its own way, so they don't fall as one stiff block.
+const FALLING_WORDS = [
+  { word: "lose", tilt: "-9deg" },
+  { word: "track", tilt: "6deg" },
+  { word: "of", tilt: "-4deg" },
+  { word: "the", tilt: "11deg" },
+  { word: "project", tilt: "-7deg" },
+]
+
 export default function AMDPage() {
   usePageViewTracker()
   const isPanel = useIsPanel()
+
+  // Watches the "scoping small, then scaling up" takeaway. margin "0px 0px -50% 0px"
+  // pulls the bottom of the watched area up to the middle of the screen, so this turns
+  // true once the takeaway has scrolled up past the middle. once: true keeps it true afterwards.
+  // 📖 Learn: IntersectionObserver rootMargin: https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/rootMargin
+  const scaleTakeawayRef = useRef<HTMLDivElement>(null)
+  const scaleWordsActive = useInView(scaleTakeawayRef, { once: true, margin: "0px 0px -50% 0px" })
+
   const [isMobile, setIsMobile] = useState(false)
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -396,6 +464,50 @@ export default function AMDPage() {
                   <div>
                     <h3 className="font-bold mb-2">Gaining people's trust</h3>
                     <p style={{ color: "var(--text-2)" }}>Once you are knowledgeable enough, everything is a matter of fact. I think this is crucial for allowing people to trust your vision.</p>
+                  </div>
+                </div>
+                {/* is-scaled switches on the small/up size change (app/globals.css) */}
+                <div ref={scaleTakeawayRef} className={`flex items-start gap-4 ${scaleWordsActive ? "is-scaled" : ""}`}>
+                  <ScaleUpIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">
+                      The importance of scoping{" "}
+                      <span className="takeaway-scale-word takeaway-scale-word--small">small</span>, then scaling{" "}
+                      <span className="takeaway-scale-word takeaway-scale-word--up">up</span>
+                    </h3>
+                    <p style={{ color: "var(--text-2)" }}>In the beginning, the eventual requirements for Substrate were large; tackling it would be daunting. Scoping to 1 client first, then deciding the best way to scale, made it possible.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <MegaphoneIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Engineers are PMs too</h3>
+                    <p style={{ color: "var(--text-2)" }}>Owning a project means you do the outreach for it, you drive adoption for it, you know more about it than your mentor or your manager.</p>
+                  </div>
+                </div>
+                {/* takeaway-fall: hovering anywhere on this takeaway makes the words below fall (app/globals.css) */}
+                <div className="takeaway-fall flex items-start gap-4">
+                  <BrainDriftIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Avoiding AI brain offloading</h3>
+                    <p style={{ color: "var(--text-2)" }}>
+                      Offloading too much can cause you to{" "}
+                      {FALLING_WORDS.map(({ word, tilt }, i) => (
+                        <Fragment key={word}>
+                          {/* CSS custom properties in a style prop aren't in React's types,
+                              hence the "as CSSProperties" */}
+                          <span
+                            className="takeaway-fall-word"
+                            style={{ "--fall-delay": `${i * 70}ms`, "--fall-tilt": tilt } as CSSProperties}
+                          >
+                            {word}
+                          </span>
+                          {/* The space stays outside the span, so the line can still wrap between words */}
+                          {i < FALLING_WORDS.length - 1 ? " " : ""}
+                        </Fragment>
+                      ))}
+                      . Some tasks just need to be done manually, even when AI can easily automate them, like writing and defining what Substrate is for, so that I can properly define evals.
+                    </p>
                   </div>
                 </div>
               </div>
