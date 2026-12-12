@@ -1480,3 +1480,54 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   .agent-orb-glow,
   .agent-orb[data-thinking="true"] .agent-orb-glow { animation: none; }
 }
+
+/* ── /amd Takeaways type effects (app/amd/page.tsx) ── */
+
+/* 1. "small" and "up" in the "scoping small, then scaling up" takeaway start at the
+   normal size. When that takeaway scrolls up to the middle of the screen, the page adds .is-scaled to it:
+   "small" shrinks, then "up" grows. font-size (not transform: scale) on purpose:
+   it reflows the line, so the neighbouring words move aside instead of overlapping.
+   📖 Learn: CSS transitions: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions */
+.takeaway-scale-word {
+  font-size: 1em;
+  /* Without this, the bigger "up" would make its whole line noticeably taller */
+  line-height: 1;
+  /* easeOutBack: overshoots a little and settles, so the change feels springy */
+  transition: font-size 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.is-scaled .takeaway-scale-word--small { font-size: 0.7em; }
+.is-scaled .takeaway-scale-word--up {
+  font-size: 1.35em;
+  transition-delay: 250ms; /* "up" waits for "small" to start shrinking */
+}
+
+/* 2. Hovering the "Avoiding AI brain offloading" takeaway makes "lose track of the project" fall off the
+   line, one word after another. Each word is its own inline-block span because
+   transforms don't apply to plain inline text. The words keep their space in the
+   line, so they leave a gap behind them. --fall-delay and --fall-tilt are set
+   per word in the page. */
+.takeaway-fall-word {
+  display: inline-block;
+  /* Coming back (mouse leaves): ease-out, all words together */
+  transition: transform 450ms ease-out, opacity 450ms ease-out;
+}
+.takeaway-fall:hover .takeaway-fall-word {
+  transform: translateY(1.8em) rotate(var(--fall-tilt));
+  opacity: 0;
+  /* The transition rules of the state being entered are the ones that apply,
+     which is why falling and coming back can use different timings.
+     Each list follows the property order above: transform first, then opacity.
+     - transform: ease-in over 600ms, so the word speeds up as it drops, like gravity
+     - opacity: done by 450ms, so the word has faded out before it reaches the
+       next line instead of falling on top of that line's text */
+  transition-duration: 600ms, 450ms;
+  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45), cubic-bezier(0.4, 0, 1, 1);
+  transition-delay: var(--fall-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still changes size, just instantly */
+  .takeaway-scale-word { transition: none; }
+  /* Words only fade, no falling or tilting */
+  .takeaway-fall:hover .takeaway-fall-word { transform: none; }
+}
