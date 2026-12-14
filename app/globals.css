@@ -53,6 +53,13 @@
   --cursor-alpha: 0.5;
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
+  /* Picture frame around a photo (.photo-frame). The mat stays cream in both themes
+     because real mats are, but it's dimmed here so it doesn't glare on the black page.
+     The moulding is a warm charcoal, lighter than --bg, so the frame's edge still
+     shows up against pure black. */
+  --frame-moulding: #3a342e;
+  --frame-mat: #d3cdc1;
+  --frame-shadow: rgba(0, 0, 0, 0.8);
   /* Agent orb (components/agent-orb.tsx): monochrome, after iOS 27's Siri, which
      is a dark capsule lit by bright white light. Dark in both themes (iOS 27's
      Siri has no light mode), so these aren't redefined under .light. */
@@ -104,6 +111,12 @@
   --cursor-alpha: 0.42;
   --cursor-beam-alpha: 0.85;
   --cursor-platter-alpha: 0.1;
+  /* Picture frame (.photo-frame): a near-black frame with a bright white mat, the
+     classic gallery look on a cream wall. The shadow is a warm brown instead of
+     grey so it matches the cream page. */
+  --frame-moulding: #2a2622;
+  --frame-mat: #fdfcf9;
+  --frame-shadow: rgba(58, 44, 30, 0.28);
 
   --background: 40 15% 95%;
   --foreground: 25 10% 10%;
@@ -654,6 +667,36 @@ html.ipad-cursor-on .nav-item:hover { background: transparent; }
   animation: pulse-custom 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Page and block fade-ins (components/animated-page.tsx, staggered-content.tsx).
+   Plain CSS so they start the moment the HTML paints. They used to be JS timers,
+   which kept the whole page invisible until all its JavaScript had loaded (about
+   4s on a slow phone, which is what PageSpeed's LCP score was measuring).
+   cubic-bezier(0, 0, 0.2, 1) is Tailwind's ease-out and 1.5rem is translate-y-6,
+   so it looks the same as before.
+   Fill modes: both = hold the `from` frame during the delay and the `to` frame
+   after the end; backwards = only the delay, then the element's normal styles.
+   They match the old end states: blocks kept a translateY(0) transform, the page
+   wrapper ended with none (a leftover transform changes how fixed children and
+   z-index behave).
+   📖 Learn: animation-fill-mode, LCP (Largest Contentful Paint) */
+@keyframes page-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.page-fade-in {
+  animation: page-fade-in 700ms cubic-bezier(0, 0, 0.2, 1) backwards;
+}
+
+.stagger-in {
+  animation: stagger-in 700ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
 /* ── AMD atmosphere (components/amd-atmosphere.tsx) ────────────── */
 /* Backdrop for the AMD homepage card + /amd hero. Two looks on trial:
      .amd-horizon: a planet's edge at sunrise, rendered by a WebGL shader
@@ -929,6 +972,66 @@ html.hc.light select {
   img[data-case-study-image] { animation-name: none !important; }
 }
 
+/* ── Framed photo (PC build photo in app/amd/page.tsx) ──────────── */
+/* Makes a photo look like a real picture frame hung slightly crooked on the page.
+   One element draws all three layers of a real frame:
+     border  = the moulding (the outer wooden/painted frame)
+     padding = the mat (the card between the frame and the print), coloured by `background`
+     <img>   = the print itself, sitting inside the padding
+   Colours are the --frame-* vars in the two theme blocks at the top of this file.
+   📖 Learn: CSS box model (content, padding, border) */
+.photo-frame {
+  border: 8px solid var(--frame-moulding);
+  padding: 20px;
+  background: var(--frame-mat);
+  border-radius: 2px; /* real frames are square; 2px only softens the hard pixel corner */
+
+  /* Each comma-separated shadow is its own layer:
+     1. inset: the moulding's inner lip casting a small shadow onto the edge of the mat
+        (inset shadows paint over the padding but under the <img>, so the photo is untouched)
+     2. 0 0 0 1px ring: a hairline edge around the moulding. --border-2 is a light line in
+        dark mode and a dark line in light mode, so the frame separates from either page
+     3. a tight shadow right where the frame touches the wall
+     4. a wide, blurred shadow pushed 18px down so the frame looks like it's floating just
+        off the wall. The negative spread (-12px) shrinks it so it doesn't peek out the sides
+     On the pure-black dark mode page, 3 and 4 can't show (nothing is darker than black),
+     so layers 1 and 2 give the depth there. The rgba(0,0,0,...) values aren't theme vars
+     because they only ever sit on the mat, which is cream in both themes.
+     📖 Learn: box-shadow layering (inset, spread, multiple shadows) */
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 1px var(--border-2),
+    0 2px 4px var(--frame-shadow),
+    0 18px 32px -12px var(--frame-shadow);
+
+  /* Slightly crooked, like it was hung by hand. Negative = counterclockwise.
+     transform only changes how the box is drawn, not the layout: the text around it
+     doesn't move. It turns around its centre (the default transform-origin), so the
+     corners that poke out are split evenly between the left and right sides instead
+     of all swinging out one side (which `transform-origin: top center`, a "nail", would do).
+     📖 Learn: CSS transform rotate(), transform-origin */
+  transform: rotate(-1.5deg);
+}
+
+/* The print: square corners, plus a hairline like the cut edge of the mat's window */
+.photo-frame img {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+/* Phones: here the frame fills the whole text column (about 300px wide on a 375px
+   phone), so there's no spare space beside it. At 1deg the turned corners stick out
+   only about 3px on each side, well inside the 16px page gutter, so nothing scrolls
+   sideways. A thinner frame and mat also leave more room for the photo itself.
+   767px is the same "mobile" breakpoint as --page-gutter above. */
+@media (max-width: 767px) {
+  .photo-frame {
+    border-width: 6px;
+    padding: 14px;
+    transform: rotate(-1deg);
+  }
+}
+
 /* ── iPadOS pointer (components/ipad-cursor.tsx) ────────────────── */
 /* Hide the system cursor everywhere, except while hovering an element that
    asked for a special cursor (the JS adds .ipad-cursor-native then).
@@ -1175,4 +1278,55 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   .agent-orb-anchor { transition: none; }
   .agent-orb-glow,
   .agent-orb[data-thinking="true"] .agent-orb-glow { animation: none; }
+}
+
+/* ── /amd Takeaways type effects (app/amd/page.tsx) ── */
+
+/* 1. "small" and "up" in the "scoping small, then scaling up" takeaway start at the
+   normal size. When that takeaway scrolls up to the middle of the screen, the page adds .is-scaled to it:
+   "small" shrinks, then "up" grows. font-size (not transform: scale) on purpose:
+   it reflows the line, so the neighbouring words move aside instead of overlapping.
+   📖 Learn: CSS transitions: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions */
+.takeaway-scale-word {
+  font-size: 1em;
+  /* Without this, the bigger "up" would make its whole line noticeably taller */
+  line-height: 1;
+  /* easeOutBack: overshoots a little and settles, so the change feels springy */
+  transition: font-size 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.is-scaled .takeaway-scale-word--small { font-size: 0.7em; }
+.is-scaled .takeaway-scale-word--up {
+  font-size: 1.35em;
+  transition-delay: 250ms; /* "up" waits for "small" to start shrinking */
+}
+
+/* 2. Hovering the "Avoiding AI brain offloading" takeaway makes "lose track of the project" fall off the
+   line, one word after another. Each word is its own inline-block span because
+   transforms don't apply to plain inline text. The words keep their space in the
+   line, so they leave a gap behind them. --fall-delay and --fall-tilt are set
+   per word in the page. */
+.takeaway-fall-word {
+  display: inline-block;
+  /* Coming back (mouse leaves): ease-out, all words together */
+  transition: transform 450ms ease-out, opacity 450ms ease-out;
+}
+.takeaway-fall:hover .takeaway-fall-word {
+  transform: translateY(1.8em) rotate(var(--fall-tilt));
+  opacity: 0;
+  /* The transition rules of the state being entered are the ones that apply,
+     which is why falling and coming back can use different timings.
+     Each list follows the property order above: transform first, then opacity.
+     - transform: ease-in over 600ms, so the word speeds up as it drops, like gravity
+     - opacity: done by 450ms, so the word has faded out before it reaches the
+       next line instead of falling on top of that line's text */
+  transition-duration: 600ms, 450ms;
+  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45), cubic-bezier(0.4, 0, 1, 1);
+  transition-delay: var(--fall-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still changes size, just instantly */
+  .takeaway-scale-word { transition: none; }
+  /* Words only fade, no falling or tilting */
+  .takeaway-fall:hover .takeaway-fall-word { transform: none; }
 }
