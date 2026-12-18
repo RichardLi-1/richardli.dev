@@ -4,6 +4,14 @@
 // Plain data + types only, so it's safe to import on both sides.
 import { mainProjects } from "@/components/mainProjects"
 
+/**
+ * Whether the chat shows its "Drive" switch. Off on the live site while the feature
+ * is being improved. To try it locally, put NEXT_PUBLIC_DRIVE_MODE=on in .env.local
+ * and restart the dev server.
+ * 📖 Learn: NEXT_PUBLIC_ environment variables (filled in at build time)
+ */
+export const DRIVE_MODE_ENABLED = process.env.NEXT_PUBLIC_DRIVE_MODE === "on"
+
 /** One thing the bot does on the page. The server sends these; components/agent-cursor.tsx performs them. */
 export type AgentAction =
   | { type: "open_page"; path: string }
@@ -33,7 +41,6 @@ const CASE_STUDY_IDS = [
 /** Every page the bot may open, with a short description for the model. */
 export const SITE_PAGES: { path: string; label: string }[] = [
   { path: "/", label: "Home: hero, what Richard's up to, featured projects" },
-  { path: "/resume", label: "Resume" },
   { path: "/chat", label: "Full-page chat with Richard" },
   { path: "/side-quests", label: "Side quests: smaller projects and experiments" },
   { path: "/transit/fanning", label: "Transit photography gallery" },

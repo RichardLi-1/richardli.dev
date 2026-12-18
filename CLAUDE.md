@@ -31,7 +31,6 @@ app/                        # Next.js App Router pages + API routes
     hypo-maps/              # Hypothetical transit maps
   chat/page.tsx             # Dedicated chatbot page
   _contact/page.tsx         # RETIRED contact form (private folder, not routed; /contact redirects home)
-  resume/page.tsx           # Resume
   more/page.tsx             # More section
 components/
   animated-header.tsx       # Main site header (sticky glass pill desktop / bottom pill mobile)
@@ -207,7 +206,7 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/chat` | `app/chat/page.tsx` |
 | `/contact` | retired: redirects to `/` (`app/_contact/page.tsx` kept, not routed) |
 | `/about` | retired 2026-11-30: `/about` and `/about/functions` redirect to `/` (`app/_about/` kept, not routed). To restore, rename back to `app/about`, remove the redirect in `next.config.mjs`, and re-add it to `app/sitemap.ts` and `SITE_PAGES` in `lib/agent.ts` |
-| `/resume` | `app/resume/page.tsx` |
+| `/resume` | no page: redirects to `/`. Don't add one, link to one, or mention a resume in the chatbot |
 | `/transit/photography` | `app/transit/photography/page.tsx` |
 | `/transit/fanning` | `app/transit/fanning/page.tsx` |
 | `/transit/hypo-maps` | `app/transit/hypo-maps/page.tsx` |

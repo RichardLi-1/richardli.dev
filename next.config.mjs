@@ -40,6 +40,8 @@ const nextConfig = {
       // To restore: rename app/_about back to app/about and delete this line.
       // 📖 Learn: Next.js redirects path matching (:param, :param*)
       { source: "/about/:path*", destination: "/", permanent: false },
+      // No resume page any more: send old links home
+      { source: "/resume/:path*", destination: "/", permanent: false },
     ]
   },
 
