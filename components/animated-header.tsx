@@ -762,6 +762,7 @@ export function AnimatedHeader({
               }}>
                 <span className="nav-logo">Richard Li</span>
               </Link>
+              <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
             </Glass>
 
             {/* ── Centre: the nav, as an iOS segmented control ── */}
@@ -851,6 +852,8 @@ export function AnimatedHeader({
                 </>
               )}
               </ul>
+              {/* fill-only: this glass holds several buttons, so its rim doesn't light up for one of them */}
+              <span className="hdr-light" data-fill-only="" aria-hidden="true" />
             </Glass>
           </div>
         </header>

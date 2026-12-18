@@ -520,6 +520,95 @@ html.dark {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* HDR light on the glass, for screens that can go brighter than white (MacBook Pro,
+   recent iPhones). CSS colours stop at regular white, so this paints with an image
+   instead: a flat white tagged as 1000 nits, about five times as bright as #fff. It
+   carries no detail, only brightness; opacity sets its strength.
+   <span className="hdr-light"> goes inside a <Glass> or Glisse <Button> and draws two layers:
+     ::before  a fill behind the icon or label. Light mode only, and always on: light
+               glass is already nearly white, so a lit rim alone barely shows there
+     ::after   the rim, which lights up on hover and more on press
+   It's a span because the ring above uses the glass's own ::before, and Glisse's
+   press glow uses its ::after. `data-fill-only` is for glass that holds several
+   buttons, where lighting the whole rim for one of them would be wrong.
+   Nothing here applies until components/hdr-glow.tsx has checked the browser and screen
+   and set <html data-hdr="on">. The media query is a second lock on the same door: it
+   turns the glow off the moment the window moves to an ordinary screen.
+   📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
+:root {
+  --hdr-fill: 0.08; /* over light glass: about 1.14x regular white. 0.11 is about 1.2x */
+  --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it */
+}
+.hdr-light { display: none; }
+@media (dynamic-range: high) {
+  /* contents: the span draws no box itself, so both layers size to the glass around it.
+     It still has to inherit the radius, to hand it on: the layers inherit from this span,
+     not from the glass, and without it they came out as squares. */
+  html[data-hdr="on"] .hdr-light { display: contents; border-radius: inherit; }
+  html[data-hdr="on"] .hdr-light::before,
+  html[data-hdr="on"] .hdr-light::after,
+  html[data-hdr="on"] .nav-segmented::before,
+  html[data-hdr="on"] .nav-segmented .lg-segmented-thumb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+    /* Repeated at its own size, not stretched with `cover`: Chrome drops the extra
+       brightness when it stretches this image over a wide button, leaving plain white.
+       It's flat white, so the repeats don't show. */
+    background: url("/images/hdr/white-1000nits.avif");
+  }
+
+  /* ── Fill ── */
+  /* -1 puts it behind the label but, because the glass is its own stacking context
+     (isolate), still in front of the glass's background.
+     📖 Learn: stacking contexts, isolation: isolate */
+  html[data-hdr="on"] .lg-glass:has(> .hdr-light),
+  html[data-hdr="on"] .nav-segmented,
+  html[data-hdr="on"] .nav-segmented .lg-segmented-thumb { isolation: isolate; }
+  html[data-hdr="on"] .hdr-light::before,
+  html[data-hdr="on"] .nav-segmented::before,
+  html[data-hdr="on"] .nav-segmented .lg-segmented-thumb::after { z-index: -1; }
+  /* The nav has two fills: its track, and the solid white thumb, which covers the track's.
+     Without its own, the selected tab would look dimmer than the rest of the nav. */
+  html[data-hdr="on"]:not(.dark) .hdr-light::before,
+  html[data-hdr="on"]:not(.dark) .nav-segmented::before,
+  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-segmented-thumb::after { opacity: var(--hdr-fill); }
+  /* Fade in from nothing when the glow switches on, instead of popping.
+     📖 Learn: @starting-style */
+  @starting-style {
+    html[data-hdr="on"]:not(.dark) .hdr-light::before,
+    html[data-hdr="on"]:not(.dark) .nav-segmented::before,
+    html[data-hdr="on"]:not(.dark) .nav-segmented .lg-segmented-thumb::after { opacity: 0; }
+  }
+  html[data-hdr="on"]:not(.dark) .lg-glass:active > .hdr-light:not([data-fill-only])::before {
+    opacity: calc(var(--hdr-fill) * 2);
+    transition-duration: 60ms;
+  }
+
+  /* ── Rim ── */
+  html[data-hdr="on"] .hdr-light::after {
+    z-index: 3; /* just above the normal ring */
+    padding: 1px; /* the ring's thickness, as above */
+    /* The last two layers cut away everything but the border, the first keeps only
+       the top-left corner and a softer bottom-right one. Each layer combines with
+       everything below it, so the corner light has to be a single gradient: with two,
+       the first would be added on top of the finished ring and fill the whole button.
+       📖 Learn: CSS mask-composite */
+    mask:
+      linear-gradient(135deg, #000 10%, transparent 42%, transparent 68%, rgb(0 0 0 / 0.55) 92%) intersect,
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  /* Only with a real mouse: after a tap, a touchscreen keeps :hover on and the rim would stay lit */
+  @media (hover: hover) {
+    html[data-hdr="on"] .lg-glass:hover > .hdr-light:not([data-fill-only])::after { opacity: calc(var(--hdr-rim) * 0.6); }
+  }
+  html[data-hdr="on"] .lg-glass:active > .hdr-light:not([data-fill-only])::after { opacity: var(--hdr-rim); transition-duration: 60ms; }
+}
 /* Big surfaces (the chat sheet and window): percentages would stretch the
    light along their long edges, so it's a fixed-size glow on each corner. */
 .spec-surface::before {
@@ -1076,6 +1165,9 @@ html.hc.light .lg-menu-surface {
    has its own solid 2px borders. */
 html.hc .lg-drawn,
 html.hc :is(.glass-control, .lg-button, .lg-segmented-thumb, .spec-surface)::before,
+html.hc .hdr-light,
+html.hc .nav-segmented::before,
+html.hc .nav-segmented .lg-segmented-thumb::after,
 html.hc .lg-segmented::after { display: none !important; }
 
 /* Segmented control: a solid thumb, with the selected label in the opposite colour */
