@@ -13,7 +13,9 @@
  * Tours: the bot plans the stops (start_tour), and the orb drives them: it opens
  * each page, waits for it to render, and quietly asks the bot to present it (a
  * hidden "site" message, sent with the new page's contents). Once the bot has
- * pointed things out, the orb moves on. Typing anything, or the ×, ends it.
+ * pointed things out, the orb gives you time to read and moves on. The bubble shows
+ * which stop you're on, with buttons to skip ahead or end the tour. Typing anything,
+ * Escape, or the × ends it too.
  * (The bot used to open each next page itself, but Haiku often forgot, which
  * stalled tours after one stop.)
  *
@@ -24,7 +26,7 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Maximize2, X } from "lucide-react"
-import type { AgentAction } from "@/lib/agent"
+import { SITE_PAGES, type AgentAction } from "@/lib/agent"
 import { runChatTurn } from "@/lib/chat-client"
 import { getMessages, useChatMessages } from "@/lib/chat-store"
 
@@ -38,7 +40,8 @@ const HIGHLIGHT_MS = 1500 // matches the agent-highlight animation in globals.cs
 const RETURN_HOME_MS = 1600 // idle this long after acting → fly back to the dock
 const ARRIVE_DELAY_MS = 700 // let a new page render before presenting it
 const BETWEEN_STOPS_MS = 1200 // pause after presenting a stop, before the next one
-const READ_MS_PER_CHAR = 45 // after a tour's wrap-up, time to read it before the orb heads home
+const ARRIVE_TIMEOUT_MS = 6000 // a tour page that hasn't opened by now: try again, then skip it
+const READ_MS_PER_CHAR = 45 // time to read a tour stop's text before the orb moves on
 const READ_MIN_MS = 2500
 const READ_MAX_MS = 7000
 const GAP = 14 // px between the orb and what it points at
@@ -68,6 +71,12 @@ export async function startAgentRun(actions: AgentAction[]): Promise<boolean> {
 interface Point {
   x: number
   y: number
+}
+
+/** The page paths a tour visits, and which one it's on. */
+interface Tour {
+  stops: string[]
+  index: number
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -103,21 +112,35 @@ async function ensureVisible(el: HTMLElement, smooth: boolean) {
   await waitForSettle(el)
 }
 
+/** How long to leave a reply on screen: longer text gets longer, within limits. */
+const readingTime = (text: string) => clamp(text.length * READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS)
+
+/** A page's short name: "Case study: Transit Planner" → "Transit Planner", "Home: hero, …" → "Home". */
+function pageName(path: string): string {
+  const label = SITE_PAGES.find((p) => p.path === path)?.label ?? path
+  return label.replace(/^Case study: /, "").split(":")[0]
+}
+
 /** A ring around `el` that fades in and out (CSS animation), then removes itself. */
 function highlight(el: HTMLElement) {
-  const rect = el.getBoundingClientRect()
   const pad = 6
   const ring = document.createElement("div")
   ring.className = "agent-highlight"
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 8
-  Object.assign(ring.style, {
-    left: `${rect.left - pad}px`,
-    top: `${rect.top - pad}px`,
-    width: `${rect.width + pad * 2}px`,
-    height: `${rect.height + pad * 2}px`,
-    borderRadius: `${radius + pad}px`,
-  })
+  ring.style.borderRadius = `${radius + pad}px`
+  // Measured every frame, not once, so the ring stays on `el` if the visitor scrolls
+  const follow = () => {
+    const rect = el.getBoundingClientRect()
+    Object.assign(ring.style, {
+      left: `${rect.left - pad}px`,
+      top: `${rect.top - pad}px`,
+      width: `${rect.width + pad * 2}px`,
+      height: `${rect.height + pad * 2}px`,
+    })
+    if (ring.isConnected) requestAnimationFrame(follow)
+  }
   document.body.appendChild(ring)
+  follow()
   setTimeout(() => ring.remove(), HIGHLIGHT_MS)
 }
 
@@ -156,7 +179,18 @@ export function AgentOrb() {
   // Bumped whenever the visitor takes over: anything holding an older token stops
   const runToken = useRef(0)
   // The tour in progress: its stops (page paths) and which one we're on
-  const tour = useRef<{ stops: string[]; index: number } | null>(null)
+  const tour = useRef<Tour | null>(null)
+  // The same tour as state, so the bubble redraws when it changes. The ref is what the
+  // async code reads: after an `await`, state would still hold the old render's value.
+  // 📖 Learn: refs vs state in async callbacks (stale closures)
+  const [shownTour, setShownTour] = useState<Tour | null>(null)
+  const setTour = (next: Tour | null) => {
+    tour.current = next
+    setShownTour(next)
+  }
+  // Cancels the reply that's on its way, when the visitor skips past it
+  const request = useRef<AbortController | null>(null)
+  const [failed, setFailed] = useState(false) // the last message never reached the server
   // Set while the orb is waiting for a tour stop's page to finish loading
   const awaitingArrival = useRef(false)
   const reducedMotion = useRef(false)
@@ -283,7 +317,7 @@ export function AgentOrb() {
         }
         case "start_tour": {
           if (presenting) break
-          tour.current = { stops: action.stops, index: 0 }
+          setTour({ stops: action.stops, index: 0 })
           await goToStop(token)
           return
         }
@@ -295,12 +329,17 @@ export function AgentOrb() {
   const turn = async (text: string, hidden: boolean) => {
     newStep() // the bubble shows "…" until this reply starts streaming
     setThinking(true)
+    setFailed(false)
+    const mine = new AbortController()
+    request.current = mine
     try {
-      return await runChatTurn({ text, agent: true, hidden })
+      return await runChatTurn({ text, agent: true, hidden, signal: mine.signal })
     } catch {
-      return null // network error: the bubble keeps the last reply; the visitor can retry
+      if (!mine.signal.aborted) setFailed(true) // network error: say so, so they can retry
+      return null
     } finally {
-      setThinking(false)
+      // If a newer turn has started, "thinking" is about that one now: leave it on
+      if (request.current === mine) setThinking(false)
     }
   }
 
@@ -351,6 +390,39 @@ export function AgentOrb() {
     awaitingArrival.current = true
     newStep() // no stale text from the last stop while the next page loads
     await navigateTo(stop, token)
+
+    // Don't wait forever. If the page hasn't opened, go there directly; if that fails too,
+    // skip it. Comparing the tour object makes sure we're still on this stop: every move
+    // makes a new one, so a timer left over from an earlier stop does nothing.
+    const here = tour.current
+    const stuck = () => alive(token) && awaitingArrival.current && tour.current === here
+    await sleep(ARRIVE_TIMEOUT_MS)
+    if (!stuck()) return
+    router.push(stop)
+    await sleep(ARRIVE_TIMEOUT_MS)
+    if (!stuck()) return
+    awaitingArrival.current = false
+    advance(token)
+  }
+
+  /** On to the next stop, or home to the chat icon after the last one. */
+  const advance = (token: number) => {
+    const current = tour.current
+    if (!current || !alive(token)) return
+    if (current.index >= current.stops.length - 1) {
+      setTour(null)
+      returnToIcon(token)
+      return
+    }
+    setTour({ ...current, index: current.index + 1 })
+    goToStop(token)
+  }
+
+  /** The Next button: drop whatever is happening at this stop and move on. */
+  const skipStop = () => {
+    request.current?.abort()
+    awaitingArrival.current = false
+    advance(begin()) // a new token stops the current stop's actions
   }
 
   /** Asks the bot to present this stop, lets it point things out, then moves on. */
@@ -366,24 +438,24 @@ export function AgentOrb() {
       true,
     )
     if (!alive(token) || tour.current !== current) return
-    if (result?.actions.length) await runActions(result.actions, token, true)
-    if (!alive(token) || tour.current !== current) return
-    if (isLast) {
-      tour.current = null
-      // Give them time to read the wrap-up, then head home into the chat icon
-      await sleep(clamp((result?.content.length ?? 0) * READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS))
-      if (alive(token)) returnToIcon(token)
+    if (!result) {
+      setTour(null) // no reply (offline, rate limited): stop here instead of flying on in silence
       return
     }
-    await sleep(BETWEEN_STOPS_MS)
+    const repliedAt = performance.now()
+    if (result.actions.length) await runActions(result.actions, token, true)
+    // Pointing at things uses up some of the reading time; wait out the rest
+    const left = readingTime(result.content) - (performance.now() - repliedAt)
+    await sleep(Math.max(left, BETWEEN_STOPS_MS))
     if (!alive(token) || tour.current !== current) return
-    current.index++
-    goToStop(token)
+    advance(token)
   }
 
   // A tour stop's page has loaded: give it a moment to render, then present it
   useEffect(() => {
     if (!awaitingArrival.current) return
+    // Skipping quickly can land on the page we skipped first: keep waiting for the right one
+    if (tour.current && tour.current.stops[tour.current.index] !== pathname) return
     awaitingArrival.current = false
     const token = runToken.current
     const timer = setTimeout(() => presentStop(token), ARRIVE_DELAY_MS)
@@ -394,9 +466,28 @@ export function AgentOrb() {
   /** The visitor takes over: stop whatever the orb is doing, and any tour. */
   const interrupt = () => {
     runToken.current++
-    tour.current = null
+    setTour(null)
     awaitingArrival.current = false
   }
+
+  /** Ends a tour but leaves the orb at the dock, ready for a question. */
+  const endTour = () => {
+    request.current?.abort()
+    interrupt()
+    newStep()
+    setSpot(null)
+  }
+
+  // Escape ends a tour from anywhere on the page
+  useEffect(() => {
+    if (!shownTour) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") endTour()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownTour])
 
   // Let the chat window hand over actions (see startAgentRun). The handle goes
   // through a ref so it always calls this render's functions.
@@ -446,6 +537,8 @@ export function AgentOrb() {
   }
 
   const close = () => {
+    request.current?.abort()
+    setFailed(false)
     interrupt()
     setVisible(false)
     setSpot(null)
@@ -463,7 +556,15 @@ export function AgentOrb() {
   const width = input ? clamp(inputWidth + 44, ORB_SIZE, Math.min(MAX_CAPSULE_WIDTH, window.innerWidth - 32)) : ORB_SIZE
   // Latest visible reply, shown in the bubble
   const reply = messages.slice(bubbleFrom).reverse().find((m) => m.role === "assistant" && !m.hidden)
-  const bubbleText = thinking && !reply?.content ? "…" : toPlain(reply?.content ?? "")
+  const bubbleText = failed
+    ? "That didn't go through. Try again?"
+    : reply?.content
+      ? toPlain(reply.content)
+      : thinking
+        ? "…"
+        : shownTour // between stops, so the tour's buttons don't vanish while a page loads
+          ? `Next up: ${pageName(shownTour.stops[shownTour.index])}`
+          : ""
   // Bubble above the orb, unless the orb is near the top; nudged sideways to stay on screen
   const bubbleBelow = at.y < 200
   // Never wider than the screen minus a 16px margin each side (small phones)
@@ -485,6 +586,17 @@ export function AgentOrb() {
             aria-live="polite"
           >
             <div className="agent-orb-bubble-text">{bubbleText}</div>
+            {shownTour && (
+              <div className="agent-orb-tour">
+                <span>
+                  {shownTour.index + 1} of {shownTour.stops.length}
+                </span>
+                <button type="button" onClick={endTour}>End tour</button>
+                <button type="button" onClick={skipStop}>
+                  {shownTour.index === shownTour.stops.length - 1 ? "Finish" : "Next"}
+                </button>
+              </div>
+            )}
             <div className="agent-orb-bubble-actions">
               <button type="button" onClick={expand} aria-label="Open full chat">
                 <Maximize2 className="w-3 h-3" />

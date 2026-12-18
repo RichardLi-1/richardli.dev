@@ -22,15 +22,19 @@ const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
  *
  * agent: also send what's on screen and allow actions (agent mode).
  * hidden: the message comes from the site, not the visitor (tour "carry on").
+ * signal: lets the caller cancel a reply that's no longer wanted (skipping a tour stop).
+ * 📖 Learn: AbortController
  */
 export async function runChatTurn({
   text,
   agent = false,
   hidden = false,
+  signal,
 }: {
   text: string
   agent?: boolean
   hidden?: boolean
+  signal?: AbortSignal
 }): Promise<TurnResult | null> {
   const userMessage: ChatMessage = { id: newId(), role: "user", content: text, ...(hidden ? { hidden } : {}) }
   const history = [...getMessages(), userMessage]
@@ -38,6 +42,7 @@ export async function runChatTurn({
 
   const response = await fetch("/api/chat", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       // The server only needs these fields (not id/hidden)
@@ -69,7 +74,12 @@ export async function runChatTurn({
   const actions: AgentAction[] = []
 
   while (true) {
-    const { done, value } = await reader.read()
+    const { done, value } = await reader.read().catch((err) => {
+      // Cancelled or cut off before any text arrived: remove the empty reply. The API
+      // rejects empty messages, so leaving it would break every later question.
+      if (!content) setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+      throw err
+    })
     if (done) break
     // { stream: true } keeps multi-byte characters intact across chunk boundaries
     const chunk = decoder.decode(value, { stream: true })

@@ -1512,6 +1512,26 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   max-height: 9.5em;
   overflow-y: auto;
 }
+/* A tour's progress and buttons, under the text: "2 of 4 · End tour · Next" */
+.agent-orb-tour {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px -26px 0 0; /* the bubble keeps 40px clear on the right for the corner buttons; this row can use it */
+  font-size: 12px;
+  color: var(--text-4);
+}
+.agent-orb-tour span { margin-right: auto; }
+.agent-orb-tour button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--text-3);
+}
+.agent-orb-tour button:last-child {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.agent-orb-tour button:hover { color: var(--text); }
 .agent-orb-bubble-actions {
   position: absolute;
   top: 8px;
@@ -1551,6 +1571,8 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   .agent-orb-bubble { padding-right: 84px; }
   .agent-orb-bubble-actions { top: 2px; right: 2px; }
   .agent-orb-bubble-actions button { padding: 12px; }
+  .agent-orb-tour button { padding: 11px 14px; } /* finger-sized */
+  .agent-orb-tour { margin-right: -70px; } /* matches the wider clear space on phones (84px) */
   /* No hover on touch: show the press instead */
   .agent-orb-bubble-actions button:active { color: var(--text-2); }
 }
