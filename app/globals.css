@@ -536,7 +536,8 @@ html.dark {
    turns the glow off the moment the window moves to an ordinary screen.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
-  --hdr-fill: 0.08; /* over light glass: about 1.14x regular white. 0.11 is about 1.2x */
+  --hdr-fill: 0.04; /* at rest. Over light glass: about 1.05x regular white, picked by eye on a MacBook Pro */
+  --hdr-fill-press: 0.1; /* while pressed: about 1.2x */
   --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it */
 }
 .hdr-light { display: none; }
@@ -585,8 +586,15 @@ html.dark {
     html[data-hdr="on"]:not(.dark) .nav-segmented .lg-segmented-thumb::after { opacity: 0; }
   }
   html[data-hdr="on"]:not(.dark) .lg-glass:active > .hdr-light:not([data-fill-only])::before {
-    opacity: calc(var(--hdr-fill) * 2);
+    opacity: var(--hdr-fill-press);
     transition-duration: 60ms;
+  }
+  /* Glisse also tints its glass grey while it's pressed, which would dull the light. Point
+     its "pressed" colours back at the resting ones. (The cursor's own grey highlight steps
+     aside too: see glowsOnPress in components/ipad-cursor.tsx.) */
+  html[data-hdr="on"] .lg-glass:active:has(> .hdr-light:not([data-fill-only])) {
+    --lg-glass-active: var(--lg-glass);
+    --lg-selection: transparent;
   }
 
   /* ── Rim ── */
