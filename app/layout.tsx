@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Richard Li",
   },
   description:
-    "Richard Li is a Full Stack Developer and Systems Design Engineering student at the University of Waterloo. Experienced in React, Next.js, Swift, TypeScript, and AI integration. View my portfolio, projects, and interactive resume.",
+    "Richard Li is a Full Stack Developer and Systems Design Engineering student at the University of Waterloo. Experienced in React, Next.js, Swift, TypeScript, and AI integration. View my portfolio and projects.",
   keywords: [
     "Richard Li",
     "Richard Li developer",

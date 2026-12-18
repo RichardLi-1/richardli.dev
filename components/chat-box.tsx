@@ -13,6 +13,7 @@ import posthog from "posthog-js"
 import { getMessages, useAgentMode, useChatMessages, type ChatMessage } from "@/lib/chat-store"
 import { Q_PATTERN, runChatTurn } from "@/lib/chat-client"
 import { startAgentRun } from "@/components/agent-orb"
+import { DRIVE_MODE_ENABLED } from "@/lib/agent"
 
 // Videos can't be used as <img> thumbnails — fall back to logo, then nothing.
 function projectThumbnail(p: typeof mainProjects[number]): string | undefined {
@@ -32,7 +33,6 @@ const PAGE_META: Record<string, { label: string; description: string; image?: st
   "/transit/fanning":     { label: "Fanning Gallery",  description: "Fanning-style photo layout",           image: "/images/projects/future-forward/workshop-1.jpeg" },
   "/transit/hypo-maps":   { label: "Hypo Maps",        description: "Hypothetical transit map designs",     image: "/images/projects/transit/banner.png" },
   "/chat":                { label: "Chat",              description: "This chatbot" },
-  "/resume":              { label: "Resume",            description: "Full résumé" },
   "/more":                { label: "More",              description: "More about Richard" },
   // Spread project entries so adding a project to mainProjects.ts is all that's needed.
   ...Object.fromEntries(
@@ -328,7 +328,10 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
   // Shared + saved for this tab (see lib/chat-store.ts); same [value, setter] shape as useState
   const [messages, setMessages] = useChatMessages()
   // "Let Richard drive": experimental agent mode, off by default
-  const [agentMode, setAgentMode] = useAgentMode()
+  const [savedAgentMode, setAgentMode] = useAgentMode()
+  // The switch's position is saved in the browser, so anyone who turned Drive on before
+  // it was hidden would still have it on, with no switch to turn it off
+  const agentMode = DRIVE_MODE_ENABLED && savedAgentMode
   const [input, setInput] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
@@ -578,7 +581,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
           its label beside it. --lg-scale shrinks the switch (Glisse's default is
           0.375, about 60×25px) to fit this corner. onCheckedChange hands over the
           new on/off value directly. */}
-      <div
+      {DRIVE_MODE_ENABLED && <div
         title="Let Richard drive: he can open pages and point things out for you (experimental)"
         style={{
           position: "absolute", top: -2, right: 36, zIndex: 10,
@@ -600,7 +603,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
           aria-label="Let Richard drive"
           style={{ "--lg-scale": 0.3 } as React.CSSProperties} // cast: CSS variables aren't in React's style type
         />
-      </div>
+      </div>}
       <div ref={infoRef} style={{ position: "absolute", top: -2, right: 10, zIndex: 10 }}>
         <button
           onClick={() => setShowInfo(v => !v)}
