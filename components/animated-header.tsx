@@ -211,8 +211,6 @@ export function AnimatedHeader({
   const [isPanel, setIsPanel] = useState(false)
   useEffect(() => { if (window.location.search.includes("panel=1")) setIsPanel(true) }, [])
 
-  // Tracks whether the user has scrolled past 10px — triggers the glass pill style on desktop
-  const [isScrolled, setIsScrolled] = useState(false)
   // Mobile only: true while you scroll down, which folds the wordmark from "Richard Li" to "RL"
   const [isCompact, setIsCompact] = useState(false)
   // The mobile bar, so its folding text can be measured (see the effect below)
@@ -295,8 +293,7 @@ export function AnimatedHeader({
     return () => window.removeEventListener("resize", handleResize)
   }, [])
 
-  // Track scrolling. isScrolled turns on the desktop wordmark's glass;
-  // isCompact folds the mobile wordmark into "RL".
+  // Track scrolling: isCompact folds the mobile wordmark into "RL".
   // The bar folds once you've scrolled down a little and stays folded until you're
   // back at the very top: scrolling up partway doesn't unfold it.
   // Two thresholds, not one: it folds past 48px but only unfolds at 8px or less.
@@ -313,8 +310,6 @@ export function AnimatedHeader({
 
     const handleScroll = () => {
       const top = getScrollTop()
-      setIsScrolled(top > 10)
-
       if (top <= 8) compact = false      // back at the top: full name
       else if (top > 48) compact = true  // scrolled down: "RL"
       setIsCompact(compact)
@@ -752,12 +747,9 @@ export function AnimatedHeader({
               window, controls right (globals.css, .desktop-bar) */}
           <div className="desktop-bar">
             {/* ── Left: wordmark ── */}
-            {/* A Glisse <Glass> pill that only shows its glass once you scroll:
-                data-resting hides it at the top of the page (globals.css). The
-                <Glass> stays mounted either way, so nothing inside re-renders from
-                scratch when you cross the scroll threshold. High contrast is handled
-                by the html.hc rules in globals.css. */}
-            <Glass data-resting={isScrolled ? undefined : ""} className="glass-control" style={{ borderRadius: 20 }}>
+            {/* Always glass, even at the top of the page, to match the nav and controls
+                beside it. High contrast is handled by the html.hc rules in globals.css. */}
+            <Glass className="glass-control" style={{ borderRadius: 20 }}>
               {/* The Link fills the pill (not just the text), so the iPad pointer's
                   platter takes the pill's shape and the whole pill is clickable */}
               <Link href="/" style={{
