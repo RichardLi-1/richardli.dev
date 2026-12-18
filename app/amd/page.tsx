@@ -133,6 +133,11 @@ const FALLING_WORDS = [
   { word: "project", tilt: "-7deg" },
 ]
 
+// Bold lead-in for list-style paragraphs ("Efficiency: ...")
+function Lead({ children }: { children: React.ReactNode }) {
+  return <strong style={{ color: "var(--text)" }}>{children}</strong>
+}
+
 export default function AMDPage() {
   usePageViewTracker()
   const isPanel = useIsPanel()
@@ -156,10 +161,11 @@ export default function AMDPage() {
     <AnimatedPage>
       {!isPanel && (
         <CaseStudyNav sections={[
-          { id: "amd-role", label: "The Role" },
-          { id: "amd-context-layer", label: "Context Layer" },
-          { id: "amd-infra", label: "Infrastructure" },
-          { id: "amd-triage", label: "Build Triage" },
+          { id: "substrate", label: "Substrate" },
+          { id: "results", label: "Early Results" },
+          { id: "evals", label: "Evaluation" },
+          { id: "local-inference", label: "Local Inference" },
+          { id: "display", label: "Display Stack" },
           { id: "other", label: "Outside the Lab" },
           // Last because the section is last on the page: the nav highlights the
           // final section you've scrolled past, so this list has to follow page order
@@ -343,13 +349,185 @@ export default function AMDPage() {
           )}
 
 
+          {/* ── Substrate, results, evals, local inference, display ──
+              This work is under NDA and the repo is public, so comments here count as
+              published too. Product names in the last two sections were checked against
+              public sources (Dec 2026). */}
           <StaggeredContent delay={400}>
             <div className="mb-8">
+              <h2 id="substrate" className="font-bold mb-3 text-2xl">Substrate: data layer for every agent</h2>
+              <p className="mb-4">
+                When I joined, Substrate was a README: an idea for a shared data layer, with no code behind
+                it. Our team is building AI agents that run the software lifecycle, from choosing which tests
+                to run to reporting on results. Every one of them needs the same company data. I owned
+                Substrate&apos;s design, research and development, evaluations, adoption, and more.
+              </p>
               <p className="mb-4">
                 Context engineering is so much more than prompt engineering.
                 The biggest engineering challenge in giving agents context in an internal AI platform is managing data created by an organization pre-AI, never designed to be joined, where every team has a slightly different idea of how data should be stored. Quality of data in → quality of data out. It's not from inference layer.
               </p>
+
+              <h2 id="results" className="font-bold mt-8 mb-4 text-2xl">Early results</h2>
               <p className="mb-4">
+                <Lead>Efficiency:</Lead> Less than half the tokens. A new agent going through Substrate
+                didn&apos;t have to work out the sources. Thousands of lines of data code are now written once
+                and shared.
+              </p>
+              <p className="mb-4">
+                <Lead>Adaptability:</Lead> Under 20 cents for the Substrate agent to read a client it had
+                never seen and work out what Substrate should add.
+              </p>
+              <p className="mb-4" style={{ color: "var(--text-3)" }}>
+                More info will be added once confidentiality is cleared.
+              </p>
+
+              <h2 id="evals" className="font-bold mt-8 mb-4 text-2xl">The question of evaluation</h2>
+              <p className="mb-4">
+                <Lead>How do you evaluate how well Substrate is doing, and make sure it&apos;s improving itself?</Lead>
+              </p>
+              {/* TODO(Richard): list the conformance evals here once they're cleared to share */}
+              <p className="mb-4">The first type of evals I implemented were <Lead>conformance</Lead> evals.</p>
+              <p className="mb-4">
+                How to properly evaluate non-deterministic infrastructure, and the best practices, was a
+                relatively new area for me. How do you grade the effectiveness of a reasoning system? How do
+                you grade how well Substrate reshapes itself? The vast majority of the weight of evals for
+                this type of work should be this type, rather than conformance, for regression testing and to
+                ensure recursive self-improvement.
+              </p>
+              <p className="mb-4">
+                <TrackedExternalLink
+                  projectId="amd"
+                  linkLabel="Demystifying evals for AI agents"
+                  location="case study body"
+                  href="https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                  style={{ color: "var(--text)" }}
+                >
+                  This article from Anthropic, Demystifying evals for AI agents
+                </TrackedExternalLink>
+                , was very helpful.
+              </p>
+              <p className="mb-4">I broke down every task Substrate must do and considered these 5 questions to create evals:</p>
+              <ol className="mb-4 list-decimal space-y-2 pl-5">
+                <li><Lead>What goes in?</Lead> What is the input?</li>
+                <li><Lead>How do you get a set of right answers,</Lead> and who writes it down?</li>
+                <li><Lead>What does doing well look like,</Lead> and how do you count it?</li>
+                <li><Lead>What&apos;s good enough?</Lead></li>
+                <li><Lead>How do you keep the right answer hidden?</Lead></li>
+              </ol>
+
+              <h2 id="local-inference" className="font-bold mt-8 mb-4 text-2xl">A shared local inference server</h2>
+              <p className="mb-4">
+                Near the end of my term I started a second project: a local inference server that a small team
+                of engineers can share, so agents can run on open models on our own hardware instead of paid
+                cloud tokens. It&apos;s just getting started. The first phase sets out to answer two questions:
+              </p>
+              <ol className="mb-4 list-decimal space-y-2 pl-5">
+                <li><Lead>For the admin:</Lead> is it easy to set up and keep running for a small team?</li>
+                <li>
+                  <Lead>For the user:</Lead> is a local model&apos;s output good enough, in quality and speed,
+                  for real workflows?
+                </li>
+              </ol>
+
+              <h3 className="font-semibold mt-6 mb-2 text-lg">The plan</h3>
+              <p className="mb-4">
+                <Lead>Automated from scratch:</Lead> Every setup step scripted, so the server can be rebuilt
+                or moved to other hardware without redoing anything by hand.
+              </p>
+              <p className="mb-4">
+                <Lead>Designed to scale:</Lead> Many users and many concurrent agents on one server, with load
+                balancing across GPUs and servers later.
+              </p>
+              <p className="mb-4">
+                <Lead>Know the limits:</Lead> The largest model the hardware can serve, how many agents can run
+                at once, and how much context each user gets.
+              </p>
+              <p className="mb-4"><Lead>One harness, many models:</Lead> Engineers switch models without switching tools.</p>
+              <p className="mb-4">
+                <Lead>Guardrails:</Lead> Keep users isolated from each other, and keep agents from leaking
+                internal data.
+              </p>
+
+              <h3 className="font-semibold mt-6 mb-2 text-lg">What I did</h3>
+              <p className="mb-4">
+                <Lead>Got hardware online:</Lead> Set up a server with AMD Radeon AI PRO R9700 GPUs (Navi 48,
+                gfx1201) on Ubuntu 26.04, installed ROCm 7.1 through Ubuntu&apos;s own package repository, and
+                compiled the serving engine from source.
+              </p>
+              <p className="mb-4">
+                <Lead>Picked a serving engine:</Lead> Compared vLLM against SGLang, llama.cpp, TGI, and
+                graph-compiler approaches like TensorRT-LLM and AMD&apos;s own MIGraphX. Chose vLLM: AMD has
+                invested directly in its ROCm support, it supports continuous batching and PagedAttention, and
+                it loads models dynamically rather than needing a separate compile step per model, which makes
+                swapping models easy.
+              </p>
+              <p className="mb-4">
+                <Lead>Picked a client-side harness:</Lead> Surveyed coding-agent harnesses that can point at a
+                self-hosted, OpenAI-compatible endpoint (OpenCode, Qwen Code, Cline, Continue, Aider, Codex
+                CLI) and settled on OpenCode to standardize on, given its local-model support. T3 Code, which
+                came up early on, turned out to be a GUI that drives a harness like OpenCode rather than one
+                itself.
+              </p>
+              <p className="mb-4">
+                <Lead>Designed the load balancer:</Lead> A config-only load balancer (nginx or HAProxy) is the
+                obvious first choice, but it has no built-in idea of which model a server has loaded or how
+                busy its GPUs are. Instead I scoped a small router service: one that routes by which model a
+                node has loaded, tracks real inference load rather than connection count, health-checks
+                backends, passes streaming responses through without buffering, and degrades gracefully if a
+                node drops. NVIDIA Dynamo and AMD&apos;s own ROCm Infera are the production-grade versions of
+                this idea.
+              </p>
+
+              <h3 className="font-semibold mt-6 mb-2 text-lg">Optimizations explored, with their tradeoffs</h3>
+              <p className="mb-4">
+                <Lead>Tensor-parallel sizing:</Lead> Matching the degree of parallelism to the GPU count. Low
+                effort, and close to a guaranteed win when it&apos;s wrong, since it decides whether every GPU
+                actually gets used.
+              </p>
+              <p className="mb-4">
+                <Lead>ROCm-specific tuning:</Lead> The flash-attention backend (Triton vs. Composable Kernel),
+                RCCL settings for multi-GPU communication, and GPU topology, since how the GPUs are actually
+                connected explains a lot of how well tensor parallelism scales.
+              </p>
+              <p className="mb-4">
+                <Lead>Quantization:</Lead> Post-training quantization (AWQ, GPTQ, FP8) trades a small amount of
+                output quality for a smaller memory footprint, which usually buys more concurrent requests. I
+                decided to run the quantization and calibration ourselves rather than pull an
+                already-quantized checkpoint, so the tradeoff is measured rather than assumed.
+              </p>
+              <p className="mb-4">
+                <Lead>Speculative decoding:</Lead> N-gram-based speculation, built into vLLM, guesses likely
+                next tokens from patterns already in the prompt, which tends to work well on code. Unlike
+                quantization, it&apos;s lossless: the main model verifies every guess, so the output matches
+                normal decoding, just faster when the guesses are right. I considered draft-model and
+                Medusa-style speculation and set them aside: more setup and compatibility risk than the time
+                available justified.
+              </p>
+              {/* TODO(Richard): add benchmark numbers here once they're cleared to share */}
+
+              <h3 className="font-semibold mt-6 mb-2 text-lg">What&apos;s next</h3>
+              <p className="mb-4">
+                Multi-user concurrency testing: running several agent sessions against the server at once to
+                see how throughput and latency hold up.
+              </p>
+              <p className="mb-4">
+                Evaluate first. The goal is to learn where local models fit, for example routing smaller tasks
+                to the local server, not to replace frontier models. The design is being built with the team
+                that will run it.
+              </p>
+
+              <h2 id="display" className="font-bold mt-8 mb-4 text-2xl">Learning the display stack</h2>
+              <p className="mb-4">
+                Alongside my own projects, I shadowed engineers working on the Display Abstraction Layer, the
+                layer that lets display code work the same way across different hardware. I followed an
+                integration from the design discussions through to the code, to learn how a change moves
+                through a large, long-lived driver codebase.
+              </p>
+
+              <p className="mt-8 mb-4">
                 I'd like to write about this properly once there's something I can share publicly. Until
                 then, if you want to talk about context layers, graph indexing, or running local
                 inference on-prem, please{" "}
