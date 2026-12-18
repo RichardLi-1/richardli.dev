@@ -385,7 +385,9 @@ export default function PersonalWebsite() {
                           <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6 }}>
                             {githubLink && (
                               <Button
-                                icon={<Github style={{ width: 16, height: 16 }} />}
+                                // The HDR light rides along in the icon: as a child, it would make
+                                // Glisse think the button has a label and stop drawing it as a circle
+                                icon={<><Github style={{ width: 16, height: 16 }} /><span className="hdr-light" aria-hidden="true" /></>}
                                 // stopPropagation prevents the card's Link from also navigating
                                 onClick={e => {
                                   e.preventDefault()
@@ -424,6 +426,7 @@ export default function PersonalWebsite() {
                               >
                                 <span style={{ fontSize: 16, fontFamily: "var(--font-ui)", letterSpacing: "0.02em", color: "inherit" }}>Click here to use!</span>
                                 <ExternalLink style={{ width: 12, height: 12, opacity: 0.65 }} />
+                                <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
                               </Button>
                             )}
                           </div>

@@ -22,6 +22,7 @@ function Orb({ children }: { children: React.ReactNode }) {
   return (
     <Glass interactive className="glass-control shrink-0" style={{ borderRadius: ORB_SIZE / 2 }}>
       {children}
+      <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
     </Glass>
   )
 }

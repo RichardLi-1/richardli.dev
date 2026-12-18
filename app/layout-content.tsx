@@ -25,6 +25,7 @@ import { whenIdle } from "@/lib/when-idle"
 // 📖 Learn: next/dynamic, code splitting
 // Extras that can wait until the page is idle (see `extrasStage` below)
 const IPadCursor = dynamic(() => import("@/components/ipad-cursor").then((m) => m.IPadCursor), { ssr: false })
+const HdrGlow = dynamic(() => import("@/components/hdr-glow").then((m) => m.HdrGlow), { ssr: false })
 const AgentOrb = dynamic(() => import("@/components/agent-orb").then((m) => m.AgentOrb), { ssr: false })
 const WebMcpTools = dynamic(() => import("@/components/webmcp-tools").then((m) => m.WebMcpTools), { ssr: false })
 
@@ -124,6 +125,8 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       {extrasStage >= 1 && !isXPPage && <IPadCursor />}
       {/* Tells the iOS-style project launch animation when the new page has mounted */}
       <AppLaunchRouteWatcher />
+      {/* Brighter-than-white light on the glass buttons, if this browser and screen pass every check */}
+      {extrasStage >= 2 && !isXPPage && <HdrGlow />}
       {/* The chatbot's orb form when it acts on the site ("Let Richard drive").
           Here in the layout so it survives page changes, e.g. during a tour. */}
       {extrasStage >= 2 && !isXPPage && <AgentOrb />}
