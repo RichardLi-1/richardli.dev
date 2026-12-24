@@ -8,11 +8,13 @@
 // keep it lowercase with dashes, starting with the page's id.
 import type { ComponentType } from "react"
 import { amdBlocks } from "@/components/case-study-blocks/amd"
+import { boinkBlocks } from "@/components/case-study-blocks/boink"
 import { safutureBlocks } from "@/components/case-study-blocks/safuture"
 import { transitplannerBlocks } from "@/components/case-study-blocks/transitplanner"
 
 export const CUSTOM_BLOCKS: Record<string, { label: string; Component: ComponentType }> = {
   ...amdBlocks,
+  ...boinkBlocks,
   ...safutureBlocks,
   ...transitplannerBlocks,
 }
