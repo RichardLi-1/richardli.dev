@@ -627,6 +627,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         <button className={chip} onClick={undo} disabled={!history.current.length} title="Undo (⌘Z)" data-undo={undoCount}>Undo</button>
         <button className={chip} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Settings</button>
         <button className={chip} onClick={() => setPanel(panel === "markdown" ? null : "markdown")}>Markdown</button>
+        {/* The draft as visitors will see it, in a new tab (waits for the autosave first) */}
+        <button className={chip} onClick={async () => { await api({ action: "save", study }); window.open(`/edit/view/${study.id}`, "_blank") }}>View</button>
         {unpublished && <button className={chip} onClick={discard}>Discard</button>}
         <button className="rounded-md px-3 py-1 text-sm disabled:opacity-40" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={!unpublished} onClick={() => setPanel("publish")}>Publish…</button>
       </div>
