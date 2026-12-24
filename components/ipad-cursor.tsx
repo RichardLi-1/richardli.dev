@@ -573,13 +573,14 @@ function createBrightnessSampler() {
 const GLASS_LENS_CONTROLS = ".lg-segmented, .lg-tab-bar"
 
 /**
- * True if pressing `el` makes it light up in HDR (globals.css, "HDR light on the glass").
- * The grey highlight sits on top and would dull that light, so it hides during the press.
+ * True if `el` lights up in HDR when hovered and pressed (globals.css, "HDR light on the
+ * glass"). That light is its highlight, so the grey one stays hidden: on top, it would
+ * only dull it.
  */
-function glowsOnPress(el: HTMLElement): boolean {
+function glows(el: HTMLElement): boolean {
   const html = document.documentElement
   if (html.dataset.hdr !== "on" || html.classList.contains("hc")) return false // hc: the site's high contrast mode
-  return el.querySelector(":scope > .hdr-light:not([data-fill-only])") !== null
+  return el.matches(".nav-segmented .lg-tab") || el.querySelector(":scope > .hdr-light:not([data-fill-only])") !== null
 }
 
 /** The lens of a Glisse control that's lifted right now (pressed), or null. */
@@ -603,7 +604,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   // lens, Glisse captures the pointer and the mouse can leave the control.
   let pressedControl: HTMLElement | null = null
   let handingOff = false // the platter is morphing into (or hidden under) a Glisse lens
-  let hiddenForGlow = false // the platter is out of the way of a pressed button's HDR light
+  let hiddenForGlow = false // the platter is out of the way of a button's own HDR light
   let dirty = true // "something changed, re-check what's under the pointer"
   let target: Target = HIDDEN_TARGET
 
@@ -875,6 +876,9 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
         w.target = size
         h.target = size
         r.target = size / 2
+        // Reappearing after being hidden on a glowing button: start as the dot, not as a
+        // button-sized blob shrinking down to one
+        if (invisible) [w, h, r].forEach((s) => snap(s, s.target))
         opacity.target = target.mode === "default" ? 1 : 0
         break
       }
@@ -932,11 +936,10 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
         const swell = target.onGlassPill ? base.w / el.offsetWidth : 1
         const radius = (target.radius + Math.min(target.padX, target.padY)) * swell
         r.target = Math.min(radius, Math.min(w.target, h.target) / 2)
-        hiddenForGlow = pressed && glowsOnPress(el)
-        // Gone at once on the press, or a quick click would be over before it had faded out.
-        // It springs back in on release.
-        if (hiddenForGlow) snap(opacity, 0)
-        else opacity.target = 1
+        // Hidden, but still placed on the button: that keeps the button drifting toward the
+        // mouse, and lets the platter grow back out of it when you move on
+        hiddenForGlow = glows(el)
+        opacity.target = hiddenForGlow ? 0 : 1
         // The visible area: where all the clipping ancestors' boxes overlap
         for (const clipEl of target.clipEls) {
           const box = clipEl.getBoundingClientRect()
@@ -1004,8 +1007,8 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       shownMode = target.mode
     }
     // Not "pressed" while handing off to a Glisse lens: the pressed platter is a
-    // darker grey, which would flash just as it fades into the clear glass. Same when
-    // it's hidden for a button's HDR light, as it comes back on release.
+    // darker grey, which would flash just as it fades into the clear glass. Same while
+    // it's fading out over a button with its own HDR light.
     const showPressed = pressed && !handingOff && !hiddenForGlow
     if (shownPressed !== showPressed) {
       cursor.dataset.pressed = String(showPressed)

@@ -537,7 +537,9 @@ html.dark {
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
   --hdr-fill: 0.04; /* at rest. Over light glass: about 1.05x regular white, picked by eye on a MacBook Pro */
+  --hdr-fill-hover: 0.07; /* halfway to pressed: about 1.12x */
   --hdr-fill-press: 0.1; /* while pressed: about 1.2x */
+  --hdr-tab-hover: 0.05; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
   --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it */
 }
 .hdr-light { display: none; }
@@ -549,7 +551,11 @@ html.dark {
   html[data-hdr="on"] .hdr-light::before,
   html[data-hdr="on"] .hdr-light::after,
   html[data-hdr="on"] .nav-segmented::before,
-  html[data-hdr="on"] .nav-segmented .lg-segmented-thumb::after {
+  html[data-hdr="on"] .nav-segmented .lg-segmented-thumb::after,
+  html[data-hdr="on"] .nav-segmented .lg-tab::before,
+  html[data-hdr="on"] .nav-segmented .lg-tab::after,
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::before,
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -585,20 +591,60 @@ html.dark {
     html[data-hdr="on"]:not(.dark) .nav-segmented::before,
     html[data-hdr="on"]:not(.dark) .nav-segmented .lg-segmented-thumb::after { opacity: 0; }
   }
+  /* Hovering is the step between resting and pressed. Only with a real mouse: after a tap,
+     a touchscreen keeps :hover on and the button would stay lit. */
+  @media (hover: hover) {
+    html[data-hdr="on"]:not(.dark) .lg-glass:hover > .hdr-light:not([data-fill-only])::before { opacity: var(--hdr-fill-hover); }
+  }
   html[data-hdr="on"]:not(.dark) .lg-glass:active > .hdr-light:not([data-fill-only])::before {
     opacity: var(--hdr-fill-press);
     transition-duration: 60ms;
   }
-  /* Glisse also tints its glass grey while it's pressed, which would dull the light. Point
-     its "pressed" colours back at the resting ones. (The cursor's own grey highlight steps
-     aside too: see glowsOnPress in components/ipad-cursor.tsx.) */
-  html[data-hdr="on"] .lg-glass:active:has(> .hdr-light:not([data-fill-only])) {
+  /* Glisse also tints its glass grey while it's hovered or pressed, which would dull the
+     light. Point those colours back at the resting ones. (The cursor's own grey highlight
+     steps aside too: see glows in components/ipad-cursor.tsx.) */
+  html[data-hdr="on"] .lg-glass:is(:hover, :active):has(> .hdr-light:not([data-fill-only])) {
     --lg-glass-active: var(--lg-glass);
+    --lg-hover: transparent;
     --lg-selection: transparent;
   }
 
+  /* ── Nav tabs ── */
+  /* A tab has no glass of its own, so its light is a pill behind the label, the same size as
+     the white thumb (Glisse's --lg-thumb-inset) so the two line up on the selected tab.
+     Not while a tab is pressed (data-lifted): Glisse lifts a bigger glass lens over it then,
+     and two shapes at once look doubled. */
+  html[data-hdr="on"] .nav-segmented .lg-tab::before,
+  html[data-hdr="on"] .nav-segmented .lg-tab::after { inset: var(--lg-thumb-inset, 2px); }
+  html[data-hdr="on"] .nav-segmented .lg-tab::before { z-index: -1; }
+  @media (hover: hover) {
+    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::before { opacity: var(--hdr-tab-hover); }
+    /* The selected tab's white thumb is brighter to begin with, so it needs less */
+    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab[data-selected]:hover::before { opacity: calc(var(--hdr-fill-hover) - var(--hdr-fill)); }
+    /* A much fainter rim than the buttons get: next to the plain white thumb, the same one
+       looked too shiny. Dark mode keeps more of it, as there it's the only sign of a hover. */
+    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.15; }
+    html[data-hdr="on"].dark .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.3; }
+  }
+
+  /* ── Nav magnifier (the glass lens over a pressed tab) ── */
+  /* Glisse keeps --lg-lift on the lens: 0 at rest, 1 fully lifted. Multiplying by it makes the
+     light swell and fade with the lens, so there's no transition of our own to fall out of step.
+     The label is drawn above the lens in light mode, so the fill doesn't wash it out.
+     📖 Learn: CSS custom properties in calc() */
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::before,
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::after { transition: none; }
+  /* Above the part of the lens that bends what's behind it (.lg-tab-rim): that filter cuts
+     everything under it off at regular white. The whole lens is still below the label. */
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::before { z-index: 1; }
+  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::before { opacity: calc(var(--hdr-fill-press) * var(--lg-lift, 0)); }
+  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.15 * var(--lg-lift, 0)); }
+  html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::after { opacity: calc(var(--hdr-rim) * 0.6 * var(--lg-lift, 0)); }
+
   /* ── Rim ── */
-  html[data-hdr="on"] .hdr-light::after {
+  html[data-hdr="on"] .hdr-light::after,
+  html[data-hdr="on"] .nav-segmented .lg-tab::after,
+  html[data-hdr="on"] .nav-segmented .lg-tab-lens::after {
     z-index: 3; /* just above the normal ring */
     padding: 1px; /* the ring's thickness, as above */
     /* The last two layers cut away everything but the border, the first keeps only
@@ -1176,6 +1222,10 @@ html.hc :is(.glass-control, .lg-button, .lg-segmented-thumb, .spec-surface)::bef
 html.hc .hdr-light,
 html.hc .nav-segmented::before,
 html.hc .nav-segmented .lg-segmented-thumb::after,
+html.hc .nav-segmented .lg-tab::before,
+html.hc .nav-segmented .lg-tab::after,
+html.hc .nav-segmented .lg-tab-lens::before,
+html.hc .nav-segmented .lg-tab-lens::after,
 html.hc .lg-segmented::after { display: none !important; }
 
 /* Segmented control: a solid thumb, with the selected label in the opposite colour */
