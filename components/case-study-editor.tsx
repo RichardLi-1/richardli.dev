@@ -223,8 +223,14 @@ export function CaseStudyEditor({ initial, handBuilt }: { initial: CaseStudy; ha
   const [showMarkdown, setShowMarkdown] = useState(false)
   const [phone, setPhone] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // What's being dragged and where it would land. Kept in refs for the drag logic, because a
+  // ref changes at once, while state only changes on the next redraw and a quick drag can be
+  // over by then; the state copies only draw the drop line and fade the dragged card.
+  // 📖 Learn: useRef vs useState
   const [drag, setDrag] = useState<DragItem | null>(null)
   const [drop, setDrop] = useState<DropSpot | null>(null)
+  const dragRef = useRef<DragItem | null>(null)
+  const dropRef = useRef<DropSpot | null>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
 
   // Unsaved = what the file would say now differs from what it said at the last save
@@ -342,9 +348,11 @@ export function CaseStudyEditor({ initial, handBuilt }: { initial: CaseStudy; ha
     onDragStart: (e: React.DragEvent) => {
       e.stopPropagation() // a block inside a section shouldn't also start dragging the section
       e.dataTransfer.effectAllowed = "move"
+      dragRef.current = item
       setDrag(item)
     },
     onDragEnd: () => {
+      dragRef.current = dropRef.current = null
       setDrag(null)
       setDrop(null)
     },
@@ -352,20 +360,24 @@ export function CaseStudyEditor({ initial, handBuilt }: { initial: CaseStudy; ha
   /** Where a drop on this card would land: before it in its top half, after it in its bottom half. */
   const dropProps = (spot: (after: boolean) => DropSpot, accepts: DragItem["kind"]) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (drag?.kind !== accepts) return
-      e.preventDefault()
+      if (dragRef.current?.kind !== accepts) return
+      e.preventDefault() // "a drop is allowed here"
       e.stopPropagation()
       const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
       const next = spot(e.clientY > box.top + box.height / 2)
-      if (!sameSpot(drop, next)) setDrop(next)
+      if (!sameSpot(dropRef.current, next)) {
+        dropRef.current = next
+        setDrop(next)
+      }
     },
     onDrop: (e: React.DragEvent) => {
       e.preventDefault()
       e.stopPropagation()
-      if (drag && drop) {
-        if (drag.kind === "section" && drop.kind === "section") moveSection(drag.index, drop.index)
-        if (drag.kind === "block" && drop.kind === "block") moveBlock(drag, drop)
-      }
+      const item = dragRef.current
+      const spotNow = dropRef.current
+      if (item?.kind === "section" && spotNow?.kind === "section") moveSection(item.index, spotNow.index)
+      if (item?.kind === "block" && spotNow?.kind === "block") moveBlock(item, spotNow)
+      dragRef.current = dropRef.current = null
       setDrag(null)
       setDrop(null)
     },

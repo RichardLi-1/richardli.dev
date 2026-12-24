@@ -214,6 +214,12 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/more/functions` | `app/more/functions/page.tsx` |
 | `/writing` | `app/writing/page.tsx` (list), `app/writing/[slug]/page.tsx` (post from `content/writing/<slug>.md`) |
 
+### Case studies in Markdown, and the local editor
+- New-style case studies are Markdown files: `content/case-studies/<id>.md`, format documented at the top of `lib/case-study-markdown.ts`. `app/[caseStudy]/page.tsx` turns each into a page at `/<id>`, drawn by `components/case-study-view.tsx` (the standard layout: title, hero, details, mission, sections, side nav, fade-ins). A hand-built `app/<id>/page.tsx` wins over the Markdown file with the same id, so a converted page only goes live once its hand-built file is deleted.
+- Animations and one-off pieces are custom blocks: `::custom <name>` in the Markdown, registered in `components/case-study-custom-blocks.tsx`.
+- The editor: `npm run edit`, then http://localhost:3100/edit. Local only, three locks: its files end in `.local.tsx`/`.local.ts`, which `next.config.mjs` only treats as pages for the dev server started by `npm run edit` (never `npm run dev`, never a build); it listens on 127.0.0.1 only; and `app/api/edit/route.local.ts` refuses anything not from the editor's own page. It writes only `content/case-studies/*.md` and uploads to `public/images/projects/<id>/` (no SVG uploads).
+- Every file passes `checkCaseStudy` (lib/case-study.ts) before it's saved or shown: no `javascript:` links, images only from /public or https.
+
 ### /writing is people-only
 Not linked from anywhere on the site (the hidden link at the bottom of `/experiments` was removed 2026-11-25); reached only by typing the URL. Never add writing posts to the chatbot (`lib/chunks.json`, `SITE_PAGES`, system prompt), the sitemap or `llms.txt`. Bots are kept out by `app/robots.ts` (Disallow), `middleware.ts` (404 for bot user-agents), and `app/writing/layout.tsx` (noindex + `data-agent-ignore`).
 
