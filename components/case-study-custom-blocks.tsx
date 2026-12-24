@@ -3,14 +3,16 @@
 // animations and one-off layouts that plain text and images can't describe, like the AMD
 // page's falling words. The case study editor lists these names in its "Custom" block.
 //
-// To add one: write the component (in its own file, or here if it's small), then add it below.
-// The name is what goes in the Markdown, so keep it lowercase with dashes.
+// To add one: write the component in components/case-study-blocks/<page>.tsx, export it in
+// that file's list, and spread the list in below. The name is what goes in the Markdown, so
+// keep it lowercase with dashes, starting with the page's id.
 import type { ComponentType } from "react"
-import { transitplannerBlocks } from "@/components/case-study-blocks/transitplanner"
+import { amdBlocks } from "@/components/case-study-blocks/amd"
 import { safutureBlocks } from "@/components/case-study-blocks/safuture"
+import { transitplannerBlocks } from "@/components/case-study-blocks/transitplanner"
 
 export const CUSTOM_BLOCKS: Record<string, { label: string; Component: ComponentType }> = {
-  // "amd-falling-words": { label: "AMD: falling words takeaway", Component: AmdFallingWords },
-  ...transitplannerBlocks,
+  ...amdBlocks,
   ...safutureBlocks,
+  ...transitplannerBlocks,
 }
