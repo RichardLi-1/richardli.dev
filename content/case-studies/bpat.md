@@ -4,15 +4,14 @@ description: How a WhatsApp integration lets anyone on the Bike Parking Alliance
 link: BPAT website | https://bpat.ca/
 hero: /images/projects/experiments/bpat-site.jpg
 hero-alt: The bpat.ca homepage
-role: Head of software engineering
-stats:
-  - 1–5 min from WhatsApp message to live site
-  - 0 GitHub accounts needed to make an edit
-  - Anyone with permissions can ship changes
-links:
-  - bpat.ca | https://bpat.ca/
-overview: Our site is custom React, so for a long time I was the only one who could edit it. Now anyone on the team can ask for a change in WhatsApp and see it live in minutes.
-technologies: React, Bikespace API, WhatsApp, coding agents, GitHub
+details:
+  - Role: Head of software engineering
+  - Stats: 1–5 min from WhatsApp message to live site
+  - Stats: 0 GitHub accounts needed to make an edit
+  - Stats: Anyone with permissions can ship changes
+  - Links: [bpat.ca](https://bpat.ca/)
+  - Overview: Our site is custom React, so for a long time I was the only one who could edit it. Now anyone on the team can ask for a change in WhatsApp and see it live in minutes.
+  - Technologies: React, Bikespace API, WhatsApp, coding agents, GitHub
 mission: Make the website something the whole team can change, not just the web developer.
 ---
 

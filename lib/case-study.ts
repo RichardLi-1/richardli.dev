@@ -14,6 +14,9 @@ export type Block =
   | { id: string; type: "paragraph"; text: Inline; icon?: Img } // icon: a small image beside the text
   | { id: string; type: "subheading"; text: string }
   | { id: string; type: "image"; image: Img; caption?: string }
+  | { id: string; type: "video"; video: Video; caption?: string }
+  | { id: string; type: "embed"; src: string; title: string } // a YouTube or Vimeo player
+  | { id: string; type: "code"; language: string; code: string }
   | { id: string; type: "list"; items: Inline[] }
   | { id: string; type: "quote"; text: string; by?: string }
   | { id: string; type: "note"; text: Inline } // a quieter line, e.g. "More details coming soon."
@@ -28,6 +31,32 @@ export interface Img {
   // lib/image-placeholders.json, which `npm run placeholders` builds from public/images/projects.
   width: number
   height: number
+  dark?: string // a dark-mode version of the same picture, shown instead when the site is dark
+}
+
+export interface Video {
+  src: string // a file under /public ("/videos/…") or an https:// address
+  label: string // what it shows, for screen readers
+  poster?: string // a still image shown while it loads
+}
+
+/** A labelled part of the collapsible details: "Timeline", "Team", "Stats"… */
+export interface Detail {
+  label: string
+  lines: Inline[]
+}
+
+export interface CaseStudy {
+  id: string // the page's address: /<id>
+  title: string
+  subtitle?: string // the small line under the title, e.g. "Web App, 2026"
+  description?: string // for search results and link previews
+  titleLinks?: { label: string; href: string }[] // icons beside the title (github.com gets the GitHub icon)
+  hero?: Img | (Video & { kind: "video" }) // the banner: an image, or a looping silent video
+  heroCustom?: string // a hand-coded banner instead (a custom block's name)
+  details?: Detail[] // shown in two columns: everything before "Overview" on the left
+  mission?: string
+  sections: Section[]
 }
 
 export interface Section {
@@ -36,32 +65,20 @@ export interface Section {
   blocks: Block[]
 }
 
-export interface CaseStudy {
-  id: string // the page's address: /<id>
-  title: string
-  description?: string // for search results and link previews
-  link?: { href: string; label: string } // the icon beside the title
-  hero?: Img
-  details?: {
-    role?: string
-    stats?: string[]
-    links?: { label: string; href: string }[]
-    overview?: string
-    technologies?: string
-  }
-  mission?: string
-  sections: Section[]
-}
-
 export const BLOCK_TYPES: { type: BlockType; label: string }[] = [
   { type: "paragraph", label: "Paragraph" },
   { type: "subheading", label: "Subheading" },
   { type: "image", label: "Image" },
+  { type: "video", label: "Video" },
+  { type: "embed", label: "YouTube" },
   { type: "list", label: "List" },
   { type: "quote", label: "Quote" },
+  { type: "code", label: "Code" },
   { type: "note", label: "Note" },
   { type: "custom", label: "Custom" },
 ]
+
+export const isVideoFile = (src: string) => /\.(mp4|mov|webm|m4v)$/i.test(src.split("?")[0])
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -88,6 +105,9 @@ export function emptyBlock(type: BlockType): Block {
     case "paragraph": return { id, type, text: "" }
     case "subheading": return { id, type, text: "" }
     case "image": return { id, type, image: { src: "", alt: "", width: 0, height: 0 } }
+    case "video": return { id, type, video: { src: "", label: "" } }
+    case "embed": return { id, type, src: "", title: "" }
+    case "code": return { id, type, language: "ts", code: "" }
     case "list": return { id, type, items: [""] }
     case "quote": return { id, type, text: "" }
     case "note": return { id, type, text: "" }
@@ -107,6 +127,9 @@ export function newCaseStudy(id: string, title: string): CaseStudy {
 // ── Checking a file before it's saved or shown ───────────────────────────────
 
 export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/ // "transit-planner", not "../x" or "Bad Id"
+
+/** Players a YouTube or Vimeo block may show. An embed runs someone else's page inside ours. */
+const EMBED_HOSTS = new Set(["www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"])
 
 class CaseStudyError extends Error {}
 
@@ -133,9 +156,19 @@ export function isSafeHref(href: string): boolean {
   return /^(https?:\/\/|mailto:)/i.test(href) || (href.startsWith("/") && !href.startsWith("//"))
 }
 
-/** Images come from this site's /public folder or an https address. */
-export function isSafeImageSrc(src: string): boolean {
+/** Images and videos come from this site's /public folder or an https address. */
+export function isSafeMediaSrc(src: string): boolean {
   return /^https:\/\//i.test(src) || (/^\/[\w./ -]+$/.test(src) && !src.includes(".."))
+}
+export const isSafeImageSrc = isSafeMediaSrc
+
+export function isAllowedEmbed(src: string): boolean {
+  try {
+    const url = new URL(src)
+    return url.protocol === "https:" && EMBED_HOSTS.has(url.hostname)
+  } catch {
+    return false
+  }
 }
 
 function href(value: unknown, path: string): string {
@@ -153,20 +186,39 @@ function inline(value: unknown, path: string): Inline {
   return v
 }
 
+function mediaSrc(value: unknown, path: string, allowEmpty = false): string {
+  const src = text(value ?? "", path, 2000).trim()
+  if (!(allowEmpty && src === "") && !isSafeMediaSrc(src)) fail(path, `"${src}" isn't a file in /public or an https address`)
+  return src
+}
+
 function img(value: unknown, path: string, allowEmpty = false): Img {
   const v = (value ?? {}) as Record<string, unknown>
-  const src = text(v.src ?? "", `${path}.src`, 2000).trim()
-  if (!(allowEmpty && src === "") && !isSafeImageSrc(src)) fail(`${path}.src`, `"${src}" isn't an image in /public or an https address`)
   const size = (n: unknown, name: string) => {
     if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 20000) fail(`${path}.${name}`, "should be a size in pixels")
     return Math.round(n)
   }
-  return { src, alt: text(v.alt ?? "", `${path}.alt`, 500), width: size(v.width ?? 0, "width"), height: size(v.height ?? 0, "height") }
+  const result: Img = {
+    src: mediaSrc(v.src, `${path}.src`, allowEmpty),
+    alt: text(v.alt ?? "", `${path}.alt`, 500),
+    width: size(v.width ?? 0, "width"),
+    height: size(v.height ?? 0, "height"),
+  }
+  if (v.dark) result.dark = mediaSrc(v.dark, `${path}.dark`)
+  return result
+}
+
+function video(value: unknown, path: string, allowEmpty = false): Video {
+  const v = (value ?? {}) as Record<string, unknown>
+  const result: Video = { src: mediaSrc(v.src, `${path}.src`, allowEmpty), label: text(v.label ?? "", `${path}.label`, 500) }
+  if (v.poster) result.poster = mediaSrc(v.poster, `${path}.poster`)
+  return result
 }
 
 function block(value: unknown, path: string): Block {
   const v = (value ?? {}) as Record<string, unknown>
   const id = text(v.id, `${path}.id`, 40)
+  const caption = () => optionalText(v.caption, `${path}.caption`, 500)
   switch (v.type) {
     case "paragraph": {
       const icon = v.icon === undefined ? undefined : img(v.icon, `${path}.icon`)
@@ -174,9 +226,19 @@ function block(value: unknown, path: string): Block {
     }
     case "subheading": return { id, type: "subheading", text: text(v.text, `${path}.text`, 300) }
     case "image": {
-      const caption = optionalText(v.caption, `${path}.caption`, 500)
-      return { id, type: "image", image: img(v.image, `${path}.image`, true), ...(caption ? { caption } : {}) }
+      const c = caption()
+      return { id, type: "image", image: img(v.image, `${path}.image`, true), ...(c ? { caption: c } : {}) }
     }
+    case "video": {
+      const c = caption()
+      return { id, type: "video", video: video(v.video, `${path}.video`, true), ...(c ? { caption: c } : {}) }
+    }
+    case "embed": {
+      const src = text(v.src ?? "", `${path}.src`, 2000).trim()
+      if (src && !isAllowedEmbed(src)) fail(`${path}.src`, `"${src}" isn't a YouTube or Vimeo player address`)
+      return { id, type: "embed", src, title: text(v.title ?? "", `${path}.title`, 300) }
+    }
+    case "code": return { id, type: "code", language: text(v.language ?? "", `${path}.language`, 30), code: text(v.code, `${path}.code`, 20000) }
     case "list": {
       if (!Array.isArray(v.items) || v.items.length > 100) fail(`${path}.items`, "should be a list")
       return { id, type: "list", items: v.items.map((item, i) => inline(item, `${path}.items[${i}]`)) }
@@ -211,33 +273,31 @@ export function checkCaseStudy(value: unknown): CaseStudy {
   })
 
   const result: CaseStudy = { id, title: text(v.title, "title", 300), sections }
+  const subtitle = optionalText(v.subtitle, "subtitle", 200)
+  if (subtitle) result.subtitle = subtitle
   const description = optionalText(v.description, "description", 500)
   if (description) result.description = description
-  if (v.link) {
-    const link = v.link as Record<string, unknown>
-    result.link = { href: href(link.href, "link.href"), label: text(link.label ?? "", "link.label", 200) }
+  if (Array.isArray(v.titleLinks)) {
+    const links = v.titleLinks.slice(0, 6).filter((l) => (l as { href?: string })?.href).map((raw, i) => {
+      const l = raw as Record<string, unknown>
+      return { label: text(l.label ?? "", `titleLinks[${i}].label`, 200), href: href(l.href, `titleLinks[${i}].href`) }
+    })
+    if (links.length) result.titleLinks = links
   }
-  if (v.hero && (v.hero as Img).src) result.hero = img(v.hero, "hero")
+  const hero = v.hero as Record<string, unknown> | undefined
+  if (hero?.src) result.hero = hero.kind === "video" ? { ...video(hero, "hero"), kind: "video" } : img(hero, "hero")
+  const heroCustom = optionalText(v.heroCustom, "heroCustom", 80)
+  if (heroCustom) result.heroCustom = heroCustom
   const mission = optionalText(v.mission, "mission", 1000)
   if (mission) result.mission = mission
 
-  if (v.details) {
-    const d = v.details as Record<string, unknown>
-    const details: NonNullable<CaseStudy["details"]> = {}
-    const role = optionalText(d.role, "details.role", 300)
-    if (role) details.role = role
-    if (Array.isArray(d.stats) && d.stats.length) details.stats = d.stats.slice(0, 20).map((s, i) => text(s, `details.stats[${i}]`, 300))
-    if (Array.isArray(d.links) && d.links.length) {
-      details.links = d.links.slice(0, 20).map((raw, i) => {
-        const l = (raw ?? {}) as Record<string, unknown>
-        return { label: text(l.label, `details.links[${i}].label`, 200), href: href(l.href, `details.links[${i}].href`) }
-      })
-    }
-    const overview = optionalText(d.overview, "details.overview", 2000)
-    if (overview) details.overview = overview
-    const technologies = optionalText(d.technologies, "details.technologies", 500)
-    if (technologies) details.technologies = technologies
-    if (Object.keys(details).length) result.details = details
+  if (Array.isArray(v.details)) {
+    const details = v.details.slice(0, 20).map((raw, i): Detail => {
+      const d = (raw ?? {}) as Record<string, unknown>
+      if (!Array.isArray(d.lines)) fail(`details[${i}].lines`, "should be a list")
+      return { label: text(d.label, `details[${i}].label`, 60), lines: d.lines.slice(0, 30).map((l, j) => inline(l, `details[${i}].lines[${j}]`)) }
+    }).filter((d) => d.label.trim())
+    if (details.length) result.details = details
   }
   return result
 }

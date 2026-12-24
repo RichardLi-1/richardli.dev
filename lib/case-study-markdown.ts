@@ -5,11 +5,19 @@
 // losing anything (lib/case-study-markdown.test.ts checks that round trip).
 //
 //   ---                                   ← the header: one "key: value" per line
-//   title: Modernizing engineering at BPAT
-//   hero: /images/projects/bpat/hero.jpg
-//   hero-alt: The bpat.ca homepage
-//   stats:                                ← a list: one "- item" per line
-//     - 0 GitHub accounts needed
+//   title: Transit Planner
+//   subtitle: Web App, 2026
+//   link: Website | https://…             ← icons beside the title (a list works too)
+//   hero: /videos/demo.mov                ← an image or a video (by its file type)
+//   hero-alt: The app's map view
+//   hero-poster: /images/demo.jpg         ← videos: a still to show while loading
+//   hero-dark: /images/x-dark.webp        ← images: a dark-mode version
+//   hero-custom: amd-horizon              ← or a hand-coded banner instead
+//   details:                              ← the collapsible details, in order
+//     - Timeline: Feb 2026
+//     - Team: [Fiona Fang](https://…)     ← the same label again adds another line
+//     - Team: Evan Yang
+//   mission: The big line under the details.
 //   ---
 //
 //   ## Origins                            ← a section: its heading, and a side nav entry
@@ -17,20 +25,24 @@
 //   ### No new tool to learn              ← a subheading inside a section
 //   A paragraph. **bold**, `code` and [links](https://…) all work inside text.
 //   ![Alt text](/images/x.jpg "Caption")  ← an image on its own line
+//   ![Alt](/images/x-light.webp){dark=/images/x-dark.webp}
+//   ::video[What it shows](/videos/x.mov "Caption"){poster=/images/x.jpg}
+//   ::embed[Demo video](https://www.youtube-nocookie.com/embed/…)
 //   - a list item
 //   > A quote
 //   > — Who said it
+//   ```ts                                 ← code, as in any Markdown
+//   const answer = 42
+//   ```
 //   ::icon[Cyclic logo](/images/cyclic.svg) A paragraph with a small image beside it.
 //   ::note More details coming soon.      ← a quieter line
 //   ::custom amd-falling-words            ← a hand-coded piece (components/case-study-custom-blocks.tsx)
 //
 // Hand-written rather than a full Markdown library: the format is small and fixed, and
 // reading and writing it with the same code is what makes the round trip exact.
-import { type Block, type CaseStudy, type Img, newId, slugify } from "./case-study"
+import { type Block, type CaseStudy, type Detail, type Img, isVideoFile, newId, slugify } from "./case-study"
 
-// ── Header ───────────────────────────────────────────────────────────────────
-
-const HEADER_KEYS = ["title", "description", "link", "hero", "hero-alt", "role", "stats", "links", "overview", "technologies", "mission"] as const
+// ── Shared bits ──────────────────────────────────────────────────────────────
 
 /** "label | https://…" ↔ { label, href }. The last " | " splits them, so labels may contain "|". */
 function splitLink(value: string): { label: string; href: string } {
@@ -39,8 +51,23 @@ function splitLink(value: string): { label: string; href: string } {
 }
 const joinLink = (link: { label: string; href: string }) => (link.label ? `${link.label} | ${link.href}` : link.href)
 
-/** Header values live on one line, so line breaks typed in the editor become spaces. */
+/** Header values and block lines live on one line, so line breaks typed in the editor become spaces. */
 const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim()
+
+/** "{dark=/a.webp poster=/b.jpg}" ↔ { dark: "/a.webp", poster: "/b.jpg" } */
+function readAttrs(attrs: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const match of (attrs ?? "").matchAll(/(\w+)=(\S+)/g)) out[match[1]] = match[2]
+  return out
+}
+function writeAttrs(attrs: Record<string, string | undefined>): string {
+  const parts = Object.entries(attrs).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`)
+  return parts.length ? `{${parts.join(" ")}}` : ""
+}
+
+const img = (src: string, alt: string, dark?: string): Img => ({ src, alt, width: 0, height: 0, ...(dark ? { dark } : {}) })
+
+// ── Header ───────────────────────────────────────────────────────────────────
 
 function readHeader(lines: string[]): Record<string, string | string[]> {
   const header: Record<string, string | string[]> = {}
@@ -55,7 +82,7 @@ function readHeader(lines: string[]): Record<string, string | string[]> {
     if (!pair) continue
     const [, key, value] = pair
     if (value === "") {
-      header[key] = [] // "stats:" with the items on the lines below
+      header[key] = [] // "details:" with the items on the lines below
       listKey = key
     } else {
       header[key] = value.trim()
@@ -65,15 +92,31 @@ function readHeader(lines: string[]): Record<string, string | string[]> {
   return header
 }
 
+/** "- Team: Fiona" lines → details. A label repeated right after itself adds a line to it. */
+function readDetails(items: string[]): Detail[] {
+  const details: Detail[] = []
+  for (const item of items) {
+    const at = item.indexOf(": ")
+    if (at <= 0) continue
+    const label = item.slice(0, at).trim()
+    const line = item.slice(at + 2).trim()
+    const last = details.at(-1)
+    if (last?.label === label) last.lines.push(line)
+    else details.push({ label, lines: [line] })
+  }
+  return details
+}
+
 // ── Body ─────────────────────────────────────────────────────────────────────
 
-const IMAGE_LINE = /^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)$/ // ![alt](src "caption")
+const ATTRS = String.raw`(?:\{([^}]*)\})?`
+const IMAGE_LINE = new RegExp(String.raw`^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)${ATTRS}$`) // ![alt](src "caption"){dark=…}
+const VIDEO_LINE = new RegExp(String.raw`^::video\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)${ATTRS}$`)
+const EMBED_LINE = /^::embed\[([^\]]*)\]\((\S+?)\)$/
 const ICON_LINE = /^::icon\[([^\]]*)\]\((\S+?)\)\s+(.*)$/ // ::icon[alt](src) text
 
 /** A line that starts like a block would be read as one, so plain text that does gets a "\" in front. */
-const STARTS_LIKE_BLOCK = /^(#|- |> |!\[|::|\\)/
-
-const img = (src: string, alt: string): Img => ({ src, alt, width: 0, height: 0 })
+const STARTS_LIKE_BLOCK = /^(#|- |> |!\[|::|\\|```)/
 
 /** Turns one section's lines into blocks. Blank lines separate blocks. */
 function readBlocks(lines: string[]): Block[] {
@@ -92,15 +135,31 @@ function readBlocks(lines: string[]): Block[] {
       return group
     }
     const id = newId()
-    let match: RegExpMatchArray | null
-    if (line.startsWith("### ")) {
+    let m: RegExpMatchArray | null
+    if (line.startsWith("```")) {
+      // Code keeps every line as typed, blank ones included, up to the closing ```
+      const language = line.slice(3).trim()
+      const code: string[] = []
+      i++
+      while (i < lines.length && !lines[i].startsWith("```")) code.push(lines[i++])
+      i++ // the closing ```
+      blocks.push({ id, type: "code", language, code: code.join("\n") })
+    } else if (line.startsWith("### ")) {
       blocks.push({ id, type: "subheading", text: line.slice(4).trim() })
       i++
-    } else if ((match = line.match(IMAGE_LINE))) {
-      blocks.push({ id, type: "image", image: img(match[2], match[1]), ...(match[3] ? { caption: match[3] } : {}) })
+    } else if ((m = line.match(IMAGE_LINE))) {
+      const attrs = readAttrs(m[4])
+      blocks.push({ id, type: "image", image: img(m[2], m[1], attrs.dark), ...(m[3] ? { caption: m[3] } : {}) })
       i++
-    } else if ((match = line.match(ICON_LINE))) {
-      blocks.push({ id, type: "paragraph", icon: img(match[2], match[1]), text: match[3].trim() })
+    } else if ((m = line.match(VIDEO_LINE))) {
+      const attrs = readAttrs(m[4])
+      blocks.push({ id, type: "video", video: { src: m[2], label: m[1], ...(attrs.poster ? { poster: attrs.poster } : {}) }, ...(m[3] ? { caption: m[3] } : {}) })
+      i++
+    } else if ((m = line.match(EMBED_LINE))) {
+      blocks.push({ id, type: "embed", title: m[1], src: m[2] })
+      i++
+    } else if ((m = line.match(ICON_LINE))) {
+      blocks.push({ id, type: "paragraph", icon: img(m[2], m[1]), text: m[3].trim() })
       i++
     } else if (line.startsWith("::note ")) {
       blocks.push({ id, type: "note", text: line.slice(7).trim() })
@@ -144,17 +203,20 @@ export function parseCaseStudy(id: string, markdown: string): CaseStudy {
   }
   const h = readHeader(headerLines)
   const str = (key: string) => (typeof h[key] === "string" ? (h[key] as string) : undefined)
-  const list = (key: string) => (Array.isArray(h[key]) ? (h[key] as string[]) : undefined)
+  const list = (key: string) => (Array.isArray(h[key]) ? (h[key] as string[]) : typeof h[key] === "string" ? [h[key] as string] : [])
 
-  // Split the body at "## " headings. Anything before the first one is ignored by design:
-  // every block belongs to a section, so the side nav can list them all.
+  // Split the body at "## " headings (not ones inside a code block). Anything before the
+  // first heading is ignored by design: every block belongs to a section, so the side nav
+  // can list them all.
   const sections: CaseStudy["sections"] = []
   let current: { title: string; id: string; lines: string[] } | null = null
+  let inCode = false
   const flush = () => {
     if (current) sections.push({ id: current.id, title: current.title, blocks: readBlocks(current.lines) })
   }
   for (const line of lines.slice(bodyStart)) {
-    const heading = line.match(/^## (.*?)(?:\s+\{#([a-z0-9-]+)\})?\s*$/)
+    if (line.startsWith("```")) inCode = !inCode
+    const heading = inCode ? null : line.match(/^## (.*?)(?:\s+\{#([a-z0-9-]+)\})?\s*$/)
     if (heading) {
       flush()
       current = { title: heading[1].trim(), id: heading[2] ?? slugify(heading[1]), lines: [] }
@@ -165,17 +227,18 @@ export function parseCaseStudy(id: string, markdown: string): CaseStudy {
   flush()
 
   const study: CaseStudy = { id, title: str("title") ?? id, sections }
+  if (str("subtitle")) study.subtitle = str("subtitle")
   if (str("description")) study.description = str("description")
-  if (str("link")) study.link = splitLink(str("link")!)
-  if (str("hero")) study.hero = img(str("hero")!, str("hero-alt") ?? "")
+  if (list("link").length) study.titleLinks = list("link").map(splitLink)
+  const hero = str("hero")
+  if (hero) {
+    study.hero = isVideoFile(hero)
+      ? { kind: "video", src: hero, label: str("hero-alt") ?? "", ...(str("hero-poster") ? { poster: str("hero-poster") } : {}) }
+      : img(hero, str("hero-alt") ?? "", str("hero-dark"))
+  }
+  if (str("hero-custom")) study.heroCustom = str("hero-custom")
+  if (list("details").length) study.details = readDetails(list("details"))
   if (str("mission")) study.mission = str("mission")
-  const details: NonNullable<CaseStudy["details"]> = {}
-  if (str("role")) details.role = str("role")
-  if (list("stats")?.length) details.stats = list("stats")
-  if (list("links")?.length) details.links = list("links")!.map(splitLink)
-  if (str("overview")) details.overview = str("overview")
-  if (str("technologies")) details.technologies = str("technologies")
-  if (Object.keys(details).length) study.details = details
   return study
 }
 
@@ -183,14 +246,15 @@ export function parseCaseStudy(id: string, markdown: string): CaseStudy {
 
 function writeBlock(block: Block): string {
   const safe = (text: string) => (STARTS_LIKE_BLOCK.test(text) ? `\\${text}` : text)
+  const caption = (c?: string) => (c ? ` "${oneLine(c).replace(/"/g, "'")}"` : "")
   switch (block.type) {
     case "paragraph":
       return block.icon ? `::icon[${block.icon.alt}](${block.icon.src}) ${oneLine(block.text)}` : safe(oneLine(block.text))
     case "subheading": return `### ${oneLine(block.text)}`
-    case "image": {
-      const caption = block.caption ? ` "${oneLine(block.caption).replace(/"/g, "'")}"` : ""
-      return `![${oneLine(block.image.alt)}](${block.image.src}${caption})`
-    }
+    case "image": return `![${oneLine(block.image.alt)}](${block.image.src}${caption(block.caption)})${writeAttrs({ dark: block.image.dark })}`
+    case "video": return `::video[${oneLine(block.video.label)}](${block.video.src}${caption(block.caption)})${writeAttrs({ poster: block.video.poster })}`
+    case "embed": return `::embed[${oneLine(block.title)}](${block.src})`
+    case "code": return `\`\`\`${block.language.trim()}\n${block.code.replace(/\n```/g, "\n` ``")}\n\`\`\``
     case "list": return block.items.map((item) => `- ${oneLine(item)}`).join("\n")
     case "quote": return [`> ${oneLine(block.text)}`, ...(block.by ? [`> — ${oneLine(block.by)}`] : [])].join("\n")
     case "note": return `::note ${oneLine(block.text)}`
@@ -201,25 +265,31 @@ function writeBlock(block: Block): string {
 /** Turns a CaseStudy back into its Markdown file. Always the same output for the same study. */
 export function toMarkdown(study: CaseStudy): string {
   const header: string[] = []
-  const put = (key: (typeof HEADER_KEYS)[number], value: string | undefined) => {
+  const put = (key: string, value: string | undefined) => {
     if (value?.trim()) header.push(`${key}: ${oneLine(value)}`)
   }
-  const putList = (key: (typeof HEADER_KEYS)[number], items: string[] | undefined) => {
-    const kept = (items ?? []).map(oneLine).filter(Boolean)
+  const putList = (key: string, items: string[]) => {
+    const kept = items.map(oneLine).filter(Boolean)
     if (kept.length) header.push(`${key}:`, ...kept.map((item) => `  - ${item}`))
   }
   put("title", study.title)
+  put("subtitle", study.subtitle)
   put("description", study.description)
-  if (study.link?.href) put("link", joinLink(study.link))
+  const links = (study.titleLinks ?? []).filter((l) => l.href)
+  if (links.length === 1) put("link", joinLink(links[0]))
+  else putList("link", links.map(joinLink))
   if (study.hero?.src) {
     put("hero", study.hero.src)
-    put("hero-alt", study.hero.alt)
+    if ("kind" in study.hero) {
+      put("hero-alt", study.hero.label)
+      put("hero-poster", study.hero.poster)
+    } else {
+      put("hero-alt", study.hero.alt)
+      put("hero-dark", study.hero.dark)
+    }
   }
-  put("role", study.details?.role)
-  putList("stats", study.details?.stats)
-  putList("links", study.details?.links?.filter((l) => l.href).map(joinLink))
-  put("overview", study.details?.overview)
-  put("technologies", study.details?.technologies)
+  put("hero-custom", study.heroCustom)
+  putList("details", (study.details ?? []).flatMap((d) => d.lines.map(oneLine).filter(Boolean).map((line) => `${oneLine(d.label)}: ${line}`)))
   put("mission", study.mission)
 
   const body = study.sections.map((section) => {

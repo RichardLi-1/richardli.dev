@@ -9,7 +9,7 @@ describe("checkCaseStudy", () => {
   })
 
   it("drops empty optional fields instead of saving them", () => {
-    const result = checkCaseStudy({ ...minimal, mission: "", details: { role: "", stats: [] } })
+    const result = checkCaseStudy({ ...minimal, mission: "", details: [{ label: " ", lines: [] }] })
     expect(result).not.toHaveProperty("mission")
     expect(result).not.toHaveProperty("details")
   })
@@ -23,7 +23,10 @@ describe("checkCaseStudy", () => {
     ["an id with capitals", { ...minimal, id: "Demo" }],
     ["two sections with the same id", { ...minimal, sections: [minimal.sections[0], minimal.sections[0]] }],
     ["an unknown block type", { ...minimal, sections: [{ id: "a", title: "A", blocks: [{ id: "b", type: "html", text: "<b>" }] }] }],
-    ["a javascript: link in the details", { ...minimal, details: { links: [{ label: "x", href: "javascript:alert(1)" }] } }],
+    ["a javascript: link in the details", { ...minimal, details: [{ label: "Links", lines: ["[x](javascript:alert(1))"] }] }],
+    ["a javascript: link beside the title", { ...minimal, titleLinks: [{ label: "x", href: "javascript:alert(1)" }] }],
+    ["an embed from an unknown site", { ...minimal, sections: [{ id: "a", title: "A", blocks: [{ id: "b", type: "embed", src: "https://evil.example/embed", title: "x" }] }] }],
+    ["a video outside /public", { ...minimal, hero: { kind: "video", src: "/../x.mov", label: "" } }],
     ["a javascript: link inside a paragraph", { ...minimal, sections: [{ id: "a", title: "A", blocks: [{ id: "b", type: "paragraph", text: "[x](javascript:alert(1))" }] }] }],
     ["an image outside /public", { ...minimal, hero: { src: "/../../etc/passwd", alt: "", width: 1, height: 1 } }],
     ["a size that isn't a number", { ...minimal, hero: { src: "/a.png", alt: "", width: "big", height: 1 } }],
@@ -46,6 +49,13 @@ describe("link and image checks", () => {
     expect(isSafeImageSrc("https://example.com/a.png")).toBe(true)
     expect(isSafeImageSrc("/images/../../x")).toBe(false)
     expect(isSafeImageSrc("http://example.com/a.png")).toBe(false)
+  })
+})
+
+describe("embeds", () => {
+  it("allows YouTube and Vimeo players", () => {
+    const study = checkCaseStudy({ ...minimal, sections: [{ id: "a", title: "A", blocks: [{ id: "b", type: "embed", src: "https://www.youtube-nocookie.com/embed/QwKGDm2bjHQ", title: "Demo" }] }] })
+    expect(study.sections[0].blocks[0]).toMatchObject({ type: "embed" })
   })
 })
 

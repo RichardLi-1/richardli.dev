@@ -27,11 +27,17 @@ describe.each(files)("content/case-studies/%s", (file) => {
 describe("parseCaseStudy", () => {
   const md = `---
 title: Demo
-stats:
-  - one
-  - two
-links:
-  - Site | https://example.com
+subtitle: Web App, 2026
+link:
+  - Website | https://example.com
+  - GitHub | https://github.com/x/y
+hero: /videos/demo.mov
+hero-alt: The demo
+hero-poster: /images/demo.jpg
+details:
+  - Timeline: Feb 2026
+  - Team: [Fiona Fang](https://example.com/f)
+  - Team: Evan Yang
 ---
 
 ## Results {#early-results}
@@ -41,7 +47,7 @@ links:
 First line
 continues here.
 
-![Alt](/images/a.png "A caption")
+![Alt](/images/a.png "A caption"){dark=/images/a-dark.png}
 
 - item one
 - item [two](/x)
@@ -56,14 +62,32 @@ continues here.
 ::custom amd-falling-words
 
 \\- not a list
+
+::video[Road snapping](/videos/road.mov "It snaps"){poster=/images/road.jpg}
+
+::embed[Demo](https://www.youtube.com/embed/abc)
+
+\`\`\`ts
+const a = 1
+
+## not a heading inside code
+\`\`\`
 `
   const study = parseCaseStudy("demo", md)
   const blocks = study.sections[0].blocks
 
   it("reads the header", () => {
-    expect(study.title).toBe("Demo")
-    expect(study.details?.stats).toEqual(["one", "two"])
-    expect(study.details?.links).toEqual([{ label: "Site", href: "https://example.com" }])
+    expect(study.subtitle).toBe("Web App, 2026")
+    expect(study.titleLinks).toEqual([{ label: "Website", href: "https://example.com" }, { label: "GitHub", href: "https://github.com/x/y" }])
+    expect(study.hero).toEqual({ kind: "video", src: "/videos/demo.mov", label: "The demo", poster: "/images/demo.jpg" })
+    expect(study.details).toEqual([
+      { label: "Timeline", lines: ["Feb 2026"] },
+      { label: "Team", lines: ["[Fiona Fang](https://example.com/f)", "Evan Yang"] },
+    ])
+  })
+
+  it("doesn't start a section at a heading inside code", () => {
+    expect(study.sections).toHaveLength(1)
   })
 
   it("uses an explicit anchor when there is one", () => {
@@ -71,9 +95,12 @@ continues here.
   })
 
   it("reads every block type", () => {
-    expect(blocks.map((b) => b.type)).toEqual(["subheading", "paragraph", "image", "list", "quote", "paragraph", "note", "custom", "paragraph"])
+    expect(blocks.map((b) => b.type)).toEqual(["subheading", "paragraph", "image", "list", "quote", "paragraph", "note", "custom", "paragraph", "video", "embed", "code"])
     expect(blocks[1]).toMatchObject({ text: "First line continues here." })
-    expect(blocks[2]).toMatchObject({ image: { src: "/images/a.png", alt: "Alt" }, caption: "A caption" })
+    expect(blocks[2]).toMatchObject({ image: { src: "/images/a.png", alt: "Alt", dark: "/images/a-dark.png" }, caption: "A caption" })
+    expect(blocks[9]).toMatchObject({ video: { src: "/videos/road.mov", label: "Road snapping", poster: "/images/road.jpg" }, caption: "It snaps" })
+    expect(blocks[10]).toMatchObject({ src: "https://www.youtube.com/embed/abc", title: "Demo" })
+    expect(blocks[11]).toMatchObject({ language: "ts", code: "const a = 1\n\n## not a heading inside code" })
     expect(blocks[4]).toMatchObject({ text: "Quoted", by: "Someone" })
     expect(blocks[5]).toMatchObject({ icon: { src: "/images/logo.svg" }, text: "Beside an icon." })
     expect(blocks[7]).toMatchObject({ name: "amd-falling-words" })
