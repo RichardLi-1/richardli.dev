@@ -266,7 +266,7 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
           {kind === "icon" ? "" : `No ${kind} yet`}
         </div>
       )}
-      <div className={`absolute right-2 top-2 z-10 flex gap-1 transition-opacity ${display ? "opacity-0 group-hover/media:opacity-100 focus-within:opacity-100" : ""} ${kind === "icon" ? "left-14 right-auto" : ""}`}>
+      <div className={`absolute right-2 top-2 z-10 flex gap-1 transition-opacity ${display ? "opacity-0 pointer-events-none group-hover/media:opacity-100 group-hover/media:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100" : ""} ${kind === "icon" ? "left-14 right-auto" : ""}`}>
         <button className={chip} onClick={() => setPicking("main")}><ImagePlus className="h-3.5 w-3.5" />Choose</button>
         <button className={chip} onClick={() => fileRef.current?.click()}><Upload className="h-3.5 w-3.5" />Upload</button>
         {value && <button className={chip} onClick={() => setMenu((m) => !m)} aria-label="More"><MoreHorizontal className="h-3.5 w-3.5" /></button>}
@@ -311,6 +311,10 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
     </div>
   )
 }
+
+// Hover controls are both invisible and unclickable until their block, section or picture is
+// hovered (pointer-events-none): invisible buttons that still catch clicks would sit on top of
+// the text next to them and stop you clicking into it.
 
 // ── Adding blocks ────────────────────────────────────────────────────────────
 
@@ -519,12 +523,12 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           <DropLine show={drag?.kind === "block" && sameSpot(drop, { kind: "block", section, index })} />
           <div className="group/block relative" style={{ opacity: drag?.kind === "block" && drag.section === section && drag.index === index ? 0.35 : 1 }}>
             {/* Left margin: "add below" and the drag handle */}
-            <div className="absolute -left-16 top-0 flex items-center opacity-0 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
+            <div className="absolute -left-16 top-0 flex items-center opacity-0 pointer-events-none transition-opacity group-hover/block:opacity-100 group-hover/block:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100">
               <AddBlockMenu onAdd={(type) => addBlock(section, index + 1, type)} />
               <span className="inline-flex cursor-grab p-1" title="Drag to move" style={{ color: "var(--text-4)" }} {...dragProps({ kind: "block", section, index })}><GripVertical className="h-4 w-4" /></span>
             </div>
             {/* Right margin: move, duplicate, options, delete */}
-            <div className="absolute -right-3 top-0 z-10 flex translate-x-full flex-col opacity-0 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
+            <div className="absolute -right-3 top-0 z-10 flex translate-x-full flex-col opacity-0 pointer-events-none transition-opacity group-hover/block:opacity-100 group-hover/block:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100">
               <button className={iconButton} disabled={index === 0} onClick={() => moveBlock({ section, index }, { section, index: index - 1 })} aria-label="Move up"><ArrowUp className="h-3.5 w-3.5" /></button>
               <button className={iconButton} disabled={index === count - 1} onClick={() => moveBlock({ section, index }, { section, index: index + 2 })} aria-label="Move down"><ArrowDown className="h-3.5 w-3.5" /></button>
               <button className={iconButton} onClick={() => setBlocks(section, (all) => [...all.slice(0, index + 1), { ...structuredClone(block), id: newId() }, ...all.slice(index + 1)])} aria-label="Duplicate"><Copy className="h-3.5 w-3.5" /></button>
@@ -543,10 +547,10 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         <div {...dropProps((after) => ({ kind: "section", index: after ? index + 1 : index }), "section")}>
           <DropLine show={drag?.kind === "section" && sameSpot(drop, { kind: "section", index })} />
           <div className="group/section relative" style={{ opacity: drag?.kind === "section" && drag.index === index ? 0.35 : 1 }}>
-            <div className={`absolute -left-9 ${top} opacity-0 transition-opacity group-hover/section:opacity-100 focus-within:opacity-100`}>
+            <div className={`absolute -left-9 ${top} opacity-0 pointer-events-none transition-opacity group-hover/section:opacity-100 group-hover/section:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100`}>
               <span className="inline-flex cursor-grab p-1" title="Drag to move the whole section" style={{ color: "var(--text-3)" }} {...dragProps({ kind: "section", index })}><GripVertical className="h-5 w-5" /></span>
             </div>
-            <div className={`absolute right-0 ${top} z-10 flex items-center gap-1 opacity-0 transition-opacity group-hover/section:opacity-100 focus-within:opacity-100`}>
+            <div className={`absolute right-0 ${top} z-10 flex items-center gap-1 opacity-0 pointer-events-none transition-opacity group-hover/section:opacity-100 group-hover/section:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100`}>
               <span className="text-[11px]" style={{ color: "var(--text-4)" }} title="The section's anchor: /page#anchor links here (change it in Settings)">#{section.id}</span>
               <button className={iconButton} disabled={index === 0} onClick={() => setSections((all) => reorder(all, index, index - 1))} aria-label="Move section up"><ArrowUp className="h-3.5 w-3.5" /></button>
               <button className={iconButton} disabled={index === study.sections.length - 1} onClick={() => setSections((all) => reorder(all, index, index + 2))} aria-label="Move section down"><ArrowDown className="h-3.5 w-3.5" /></button>
@@ -692,7 +696,7 @@ function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onSt
           <div key={i} className="group/detail relative">
             <input className="section-label mb-1 w-full bg-transparent focus:outline-none" value={d.label} onFocus={onStart} onChange={(e) => set(i, { label: e.target.value })} placeholder="Label" />
             <textarea className={`${field} resize-none`} rows={Math.max(1, d.lines.length)} value={d.lines.join("\n")} onFocus={onStart} onChange={(e) => set(i, { lines: e.target.value.split("\n") })} />
-            <div className="absolute right-0 top-0 flex opacity-0 group-hover/detail:opacity-100">
+            <div className="absolute right-0 top-0 flex opacity-0 pointer-events-none group-hover/detail:opacity-100 group-hover/detail:pointer-events-auto focus-within:pointer-events-auto">
               <button className={iconButton} disabled={i === 0} onClick={() => onChange(reorder(details, i, i - 1), true)} aria-label="Move up"><ArrowUp className="h-3 w-3" /></button>
               <button className={iconButton} disabled={i === details.length - 1} onClick={() => onChange(reorder(details, i, i + 2), true)} aria-label="Move down"><ArrowDown className="h-3 w-3" /></button>
               <button className={iconButton} onClick={() => onChange(details.filter((_, j) => j !== i), true)} aria-label="Delete"><Trash2 className="h-3 w-3" /></button>
