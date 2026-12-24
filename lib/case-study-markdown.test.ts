@@ -31,9 +31,13 @@ subtitle: Web App, 2026
 link:
   - Website | https://example.com
   - GitHub | https://github.com/x/y
+logo: /images/logo.png
+logo-alt: Demo logo
 hero: /videos/demo.mov
 hero-alt: The demo
 hero-poster: /images/demo.jpg
+hero-aspect: 16/9
+below-banner: demo-award
 details:
   - Timeline: Feb 2026
   - Team: [Fiona Fang](https://example.com/f)
@@ -78,6 +82,9 @@ const a = 1
 
   it("reads the header", () => {
     expect(study.subtitle).toBe("Web App, 2026")
+    expect(study.logo).toMatchObject({ src: "/images/logo.png", alt: "Demo logo" })
+    expect(study.heroAspect).toBe("16/9")
+    expect(study.belowBanner).toBe("demo-award")
     expect(study.titleLinks).toEqual([{ label: "Website", href: "https://example.com" }, { label: "GitHub", href: "https://github.com/x/y" }])
     expect(study.hero).toEqual({ kind: "video", src: "/videos/demo.mov", label: "The demo", poster: "/images/demo.jpg" })
     expect(study.details).toEqual([

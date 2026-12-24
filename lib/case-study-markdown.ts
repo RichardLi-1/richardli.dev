@@ -7,12 +7,16 @@
 //   ---                                   ← the header: one "key: value" per line
 //   title: Transit Planner
 //   subtitle: Web App, 2026
+//   logo: /images/projects/x/logo.png     ← a small logo beside the title
+//   logo-alt: X logo
 //   link: Website | https://…             ← icons beside the title (a list works too)
 //   hero: /videos/demo.mov                ← an image or a video (by its file type)
 //   hero-alt: The app's map view
 //   hero-poster: /images/demo.jpg         ← videos: a still to show while loading
 //   hero-dark: /images/x-dark.webp        ← images: a dark-mode version
 //   hero-custom: amd-horizon              ← or a hand-coded banner instead
+//   hero-aspect: 16/9                     ← crop the banner to this shape (left out: show it whole)
+//   below-banner: transitplanner-award    ← a custom block between the banner and the details
 //   details:                              ← the collapsible details, in order
 //     - Timeline: Feb 2026
 //     - Team: [Fiona Fang](https://…)     ← the same label again adds another line
@@ -237,6 +241,9 @@ export function parseCaseStudy(id: string, markdown: string): CaseStudy {
       : img(hero, str("hero-alt") ?? "", str("hero-dark"))
   }
   if (str("hero-custom")) study.heroCustom = str("hero-custom")
+  if (str("hero-aspect")) study.heroAspect = str("hero-aspect")
+  if (str("below-banner")) study.belowBanner = str("below-banner")
+  if (str("logo")) study.logo = img(str("logo")!, str("logo-alt") ?? "")
   if (list("details").length) study.details = readDetails(list("details"))
   if (str("mission")) study.mission = str("mission")
   return study
@@ -274,6 +281,10 @@ export function toMarkdown(study: CaseStudy): string {
   }
   put("title", study.title)
   put("subtitle", study.subtitle)
+  if (study.logo?.src) {
+    put("logo", study.logo.src)
+    put("logo-alt", study.logo.alt)
+  }
   put("description", study.description)
   const links = (study.titleLinks ?? []).filter((l) => l.href)
   if (links.length === 1) put("link", joinLink(links[0]))
@@ -289,6 +300,8 @@ export function toMarkdown(study: CaseStudy): string {
     }
   }
   put("hero-custom", study.heroCustom)
+  put("hero-aspect", study.heroAspect)
+  put("below-banner", study.belowBanner)
   putList("details", (study.details ?? []).flatMap((d) => d.lines.map(oneLine).filter(Boolean).map((line) => `${oneLine(d.label)}: ${line}`)))
   put("mission", study.mission)
 

@@ -3,6 +3,7 @@ title: SaFuture Inc & Qwhery
 subtitle: Work, 2026
 hero: /images/projects/safuture/safuture-banner.webp
 hero-alt: Smart Rutherford screenshots
+hero-aspect: 16/9
 details:
   - Timeline: Dec 2025 - Apr 2026
   - Role: Software Engineer

@@ -4,6 +4,7 @@ subtitle: Work, 2025
 link: Website | https://salespatriot.com/
 hero: /images/projects/salespatriot/hero.png
 hero-alt: SalesPatriot screenshots
+hero-aspect: 16/9
 details:
   - Timeline: 2 months, 2025
   - Team: [Matthew Kim](https://www.linkedin.com/in/matthewkkimm/)

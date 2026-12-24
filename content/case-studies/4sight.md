@@ -1,6 +1,8 @@
 ---
 title: 4Sight
 subtitle: Project, 2025
+logo: /images/projects/4sight/logo.png
+logo-alt: 4Sight project logo
 link:
   - Live Demo | https://eye-tester-app.vercel.app/
   - GITHUB | https://github.com/justinwuzijin/eye-tester-app

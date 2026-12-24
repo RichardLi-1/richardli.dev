@@ -6,6 +6,7 @@ link:
   - Father Figure source code on GitHub | https://github.com/fiof25/father-figure-htn
 hero: /images/projects/fatherfigure/banner.png
 hero-alt: Father Figure app banner
+hero-aspect: 16/9
 details:
   - Timeline: Hack the North (September 2025)
   - Team: [Fiona Fang](https://www.linkedin.com/in/fiona-fangg/)

@@ -27,6 +27,7 @@ import { RelatedProjects } from "@/components/related-projects"
 import { SyntaxCodeBlock } from "@/components/syntax-code-block"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
 import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
+import { AppStoreIcon } from "@/components/icons/app-store-icon"
 import { useIsPanel } from "@/hooks/use-is-panel"
 import placeholders from "@/lib/image-placeholders.json"
 import type { Block, CaseStudy, Img, Video } from "@/lib/case-study"
@@ -243,19 +244,26 @@ function BlockView({ block, at, projectId, inSubsection, edit }: { block: Block;
   }
 }
 
-/** The banner: a hand-coded one, a video, or an image. */
+/**
+ * The banner: a hand-coded one, a video, or an image. With `heroAspect` it's cropped to that
+ * shape (object-cover fills the box and trims what doesn't fit), as most hand-built pages did
+ * with 16:9; without it, it shows whole. 📖 Learn: aspect-ratio, object-fit: cover
+ */
 function Banner({ study }: { study: CaseStudy }) {
   if (study.heroCustom) return <CustomBlock name={study.heroCustom} />
   const hero = study.hero
   if (!hero?.src) return null
-  if ("kind" in hero) {
-    return (
-      <div className="relative w-full overflow-hidden squircle rounded-lg bg-[var(--surface)]" style={{ borderRadius: 16 }}>
-        <LoopingVideo video={hero} className="block w-full h-auto object-cover squircle" />
-      </div>
-    )
-  }
-  return <Picture image={hero} eager className="w-full h-auto squircle rounded-lg" />
+  const crop = study.heroAspect
+  const fill = crop ? "w-full h-full object-cover" : "w-full h-auto"
+  const media = "kind" in hero
+    ? <LoopingVideo video={hero} className={`block ${fill} squircle`} />
+    : <Picture image={hero} eager className={`${fill} squircle rounded-lg`} />
+  if (!crop && !("kind" in hero)) return media
+  return (
+    <div className="relative w-full overflow-hidden squircle rounded-lg bg-[var(--surface)]" style={{ borderRadius: 16, aspectRatio: crop }}>
+      {media}
+    </div>
+  )
 }
 
 /** One line in the details: a link row with an icon under "Links", else formatted text. */
@@ -311,16 +319,20 @@ export function CaseStudyView({ study, edit }: { study: CaseStudy; edit?: EditHo
           <StaggeredContent delay={0}>
             <div className={`relative mb-1 ${isPanel ? "pr-28" : ""}`}>
               <div className="mb-2 flex items-start justify-between gap-x-4">
-                <h2 className="text-4xl font-bold mb-0">{text(["title"], study.title, study.title, "Title")}</h2>
+                <h2 className="text-4xl font-bold mb-0 flex items-center gap-2">
+                  {study.logo?.src && <CaseStudyImage src={study.logo.src} alt={study.logo.alt} className="w-8 h-8 object-contain shrink-0" />}
+                  <span>{text(["title"], study.title, study.title, "Title")}</span>
+                </h2>
                 {study.titleLinks?.length ? (
                   <div className="flex shrink-0">
                     {study.titleLinks.map((l, i) => {
                       const github = /github\.com/.test(l.href)
+                      const appStore = /apps\.apple\.com/.test(l.href)
                       return (
                         <TrackedExternalLink
                           key={i}
                           projectId={study.id}
-                          linkLabel={github ? "GitHub icon" : "Website icon"}
+                          linkLabel={github ? "GitHub icon" : appStore ? "App Store icon" : "Website icon"}
                           location="header links"
                           href={l.href}
                           target="_blank"
@@ -328,7 +340,7 @@ export function CaseStudyView({ study, edit }: { study: CaseStudy; edit?: EditHo
                           aria-label={`${l.label || (github ? "GitHub" : "Website")} (opens in a new tab)`}
                           className="inline-flex shrink-0 rounded-md p-2 text-[var(--text-3)] transition-colors hover:text-[var(--text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-3)]"
                         >
-                          {github ? <Github className="h-5 w-5" /> : <ExternalLink className="h-5 w-5" />}
+                          {github ? <Github className="h-5 w-5" /> : appStore ? <AppStoreIcon className="h-5 w-5" /> : <ExternalLink className="h-5 w-5" />}
                         </TrackedExternalLink>
                       )
                     })}
@@ -347,6 +359,12 @@ export function CaseStudyView({ study, edit }: { study: CaseStudy; edit?: EditHo
               <div data-launch-target>
                 {edit ? edit.media({ path: ["hero"], kind: "banner", display: hasBanner ? <Banner study={study} /> : null }) : <Banner study={study} />}
               </div>
+            </StaggeredContent>
+          )}
+
+          {study.belowBanner && (
+            <StaggeredContent delay={200}>
+              <CustomBlock name={study.belowBanner} />
             </StaggeredContent>
           )}
 

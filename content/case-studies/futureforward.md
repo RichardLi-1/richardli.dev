@@ -1,8 +1,11 @@
 ---
 title: Future Forward
 subtitle: Non-profit, 2024–2025
+logo: /images/projects/future-forward/logo.png
+logo-alt: Future Forward logo
 hero: /images/projects/future-forward/workshop-hero.jpeg
 hero-alt: Future Forward workshop
+hero-aspect: 16/9
 details:
   - Timeline: 2024 – 2025
   - Role: Built FF Careers, contributed to org initiatives

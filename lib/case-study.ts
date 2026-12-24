@@ -50,10 +50,13 @@ export interface CaseStudy {
   id: string // the page's address: /<id>
   title: string
   subtitle?: string // the small line under the title, e.g. "Web App, 2026"
+  logo?: Img // a small logo beside the title
   description?: string // for search results and link previews
   titleLinks?: { label: string; href: string }[] // icons beside the title (github.com gets the GitHub icon)
   hero?: Img | (Video & { kind: "video" }) // the banner: an image, or a looping silent video
   heroCustom?: string // a hand-coded banner instead (a custom block's name)
+  heroAspect?: string // crop the banner to this shape, e.g. "16/9"; left out, it shows whole
+  belowBanner?: string // a custom block's name, shown between the banner and the details
   details?: Detail[] // shown in two columns: everything before "Overview" on the left
   mission?: string
   sections: Section[]
@@ -288,6 +291,14 @@ export function checkCaseStudy(value: unknown): CaseStudy {
   if (hero?.src) result.hero = hero.kind === "video" ? { ...video(hero, "hero"), kind: "video" } : img(hero, "hero")
   const heroCustom = optionalText(v.heroCustom, "heroCustom", 80)
   if (heroCustom) result.heroCustom = heroCustom
+  const heroAspect = optionalText(v.heroAspect, "heroAspect", 20)
+  if (heroAspect) {
+    if (!/^\d+(\.\d+)?\/\d+(\.\d+)?$/.test(heroAspect)) fail("heroAspect", `"${heroAspect}" should be a shape like 16/9`)
+    result.heroAspect = heroAspect
+  }
+  const belowBanner = optionalText(v.belowBanner, "belowBanner", 80)
+  if (belowBanner) result.belowBanner = belowBanner
+  if ((v.logo as Img | undefined)?.src) result.logo = img(v.logo, "logo")
   const mission = optionalText(v.mission, "mission", 1000)
   if (mission) result.mission = mission
 

@@ -749,6 +749,32 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
             <button className="text-xs underline" style={{ color: "var(--text-3)" }} onClick={() => setLinks([...links, { label: "", href: "" }])}>Add a link</button>
           </div>
         </div>
+        <div className="grid grid-cols-[1fr_1fr] gap-2">
+          <label className="block">
+            {label("Logo beside the title (a file in /public)")}
+            <input className={field} placeholder="/images/projects/…/logo.png" value={study.logo?.src ?? ""} onChange={(e) => onChange({ ...study, logo: e.target.value ? { src: e.target.value, alt: study.logo?.alt ?? "", width: 0, height: 0 } : undefined })} />
+          </label>
+          <label className="block">
+            {label("Logo description")}
+            <input className={field} value={study.logo?.alt ?? ""} disabled={!study.logo} onChange={(e) => study.logo && onChange({ ...study, logo: { ...study.logo, alt: e.target.value } })} />
+          </label>
+        </div>
+        <label className="block">
+          {label("Banner shape")}
+          <select className={field} value={study.heroAspect ?? ""} onChange={(e) => onChange({ ...study, heroAspect: e.target.value || undefined })}>
+            <option value="">Whole image, uncropped</option>
+            <option value="16/9">Cropped to 16:9</option>
+            <option value="4/3">Cropped to 4:3</option>
+            {study.heroAspect && !["16/9", "4/3"].includes(study.heroAspect) && <option value={study.heroAspect}>Cropped to {study.heroAspect}</option>}
+          </select>
+        </label>
+        <label className="block">
+          {label("Custom block between the banner and the details")}
+          <select className={field} value={study.belowBanner ?? ""} onChange={(e) => onChange({ ...study, belowBanner: e.target.value || undefined })}>
+            <option value="">None</option>
+            {Object.entries(CUSTOM_BLOCKS).map(([name, c]) => <option key={name} value={name}>{c.label}</option>)}
+          </select>
+        </label>
         <label className="block">
           {label("Hand-coded banner instead of an image or video (a custom block)")}
           <select className={field} value={study.heroCustom ?? ""} onChange={(e) => onChange({ ...study, heroCustom: e.target.value || undefined })}>

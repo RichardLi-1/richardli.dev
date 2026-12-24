@@ -6,6 +6,7 @@ link:
   - View Document | https://drive.google.com/file/d/1MNG2sU7dm8WwcadvKp_FIT0mVTRGYa7f/view?usp=sharing
 hero: /images/markville-rfp-cover.png
 hero-alt: RFP: Rebranding the Markville Secondary Plan cover
+hero-aspect: 16/9
 details:
   - Timeline: Hackathon project, 2024
   - Achievement: Winner - City Design Challenge Hackathon

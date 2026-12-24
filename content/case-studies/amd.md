@@ -2,6 +2,7 @@
 title: AMD
 subtitle: Work, 2026
 hero-custom: amd-horizon
+below-banner: amd-nda-notice
 details:
   - Timeline: 2026 - Present
   - Stats: 1,000,000+ rows and documents indexed
@@ -11,8 +12,6 @@ mission: Standardize agent data retrieval with a fast, universal, self-evolving 
 ---
 
 ## The Role {#amd-role}
-
-::custom amd-nda-notice
 
 Context engineering is so much more than prompt engineering. The biggest engineering challenge in giving agents context in an internal AI platform is managing data created by an organization pre-AI, never designed to be joined, where every team has a slightly different idea of how data should be stored. Quality of data in → quality of data out. It's not from inference layer.
 

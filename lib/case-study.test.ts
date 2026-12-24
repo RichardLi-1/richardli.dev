@@ -29,6 +29,7 @@ describe("checkCaseStudy", () => {
     ["a video outside /public", { ...minimal, hero: { kind: "video", src: "/../x.mov", label: "" } }],
     ["a javascript: link inside a paragraph", { ...minimal, sections: [{ id: "a", title: "A", blocks: [{ id: "b", type: "paragraph", text: "[x](javascript:alert(1))" }] }] }],
     ["an image outside /public", { ...minimal, hero: { src: "/../../etc/passwd", alt: "", width: 1, height: 1 } }],
+    ["a banner shape that isn't a shape", { ...minimal, heroAspect: "wide; color: red" }],
     ["a size that isn't a number", { ...minimal, hero: { src: "/a.png", alt: "", width: "big", height: 1 } }],
   ])("rejects %s", (_name, input) => {
     expect(() => checkCaseStudy(input)).toThrow()

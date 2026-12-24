@@ -1,8 +1,11 @@
 ---
 title: YRHacks
 subtitle: Community, 2025
+logo: /images/projects/yrhacks/logo.png
+logo-alt: YRHacks Logo
 hero: /images/projects/yrhacks/crowd.jpeg
 hero-alt: YRHacks event photos
+hero-aspect: 16/9
 details:
   - Timeline: 10 months, June 2024-April 2025
   - Team: [Fiona Cai](https://www.linkedin.com/in/fiona--cai/)

@@ -7,6 +7,8 @@ link:
 hero: /videos/transitplanfinal.mov
 hero-alt: Transit Planner app demo
 hero-poster: /images/thumbnails/transitplanfinal.jpg
+hero-aspect: 960/594
+below-banner: transitplanner-award
 details:
   - Timeline: 2026 - Present
   - Team: [Fiona Fang](https://www.linkedin.com/in/fiona-fangg/)
@@ -22,8 +24,6 @@ mission: Build a feature-rich, easy to use tool to democratize transit planning 
 ---
 
 ## Origins
-
-::custom transitplanner-award
 
 Transit Planner started at Hack Canada 2026, where it won. The idea goes back further; as a kid I spent countless hours on subway builders like JP Wright's [Brand New Subway](https://jpwright.github.io/subway/). I wanted to build my own version of this, with more advanced analysis and AI features.
 

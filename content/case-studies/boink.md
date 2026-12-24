@@ -1,11 +1,14 @@
 ---
 title: Bo!nk
 subtitle: Game
+logo: /images/projects/boink/logo.webp
+logo-alt: Bo!nk Logo
 link:
   - Bo!nk on the App Store | https://apps.apple.com/ca/app/bo-nk/id1570376501
   - Bo!nk source code on GitHub | https://github.com/MarkvilleDev/Boink
 hero: /images/projects/boink/hero_new.png
 hero-alt: Bo!nk game screenshots
+hero-aspect: 16/9
 details:
   - Timeline: 6 months, 2021
   - Tools: Unity
