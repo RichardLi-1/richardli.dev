@@ -7,8 +7,10 @@
 // The name is what goes in the Markdown, so keep it lowercase with dashes.
 import type { ComponentType } from "react"
 import { transitplannerBlocks } from "@/components/case-study-blocks/transitplanner"
+import { safutureBlocks } from "@/components/case-study-blocks/safuture"
 
 export const CUSTOM_BLOCKS: Record<string, { label: string; Component: ComponentType }> = {
   // "amd-falling-words": { label: "AMD: falling words takeaway", Component: AmdFallingWords },
   ...transitplannerBlocks,
+  ...safutureBlocks,
 }
