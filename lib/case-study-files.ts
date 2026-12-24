@@ -1,34 +1,53 @@
-// Finding, reading and writing the case study files (content/case-studies/<id>.md).
+// Finding, reading and writing the case study files.
+//   content/case-studies/<id>.md          the published version: in git, and what the site shows
+//   content/case-studies/.drafts/<id>.md  the editor's work in progress: ignored by git (.gitignore),
+//                                         never shown on the site, until Publish copies it over
 // Server only: it uses the file system, which doesn't exist in the browser.
 // 📖 Learn: Node's fs module, and why it only runs on the server in Next.js
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { checkCaseStudy, ID_PATTERN, type CaseStudy } from "./case-study"
 import { parseCaseStudy, toMarkdown } from "./case-study-markdown"
 
 export const CASE_STUDY_DIR = path.join(process.cwd(), "content", "case-studies")
+export const DRAFT_DIR = path.join(CASE_STUDY_DIR, ".drafts")
 
 /** The file for an id. The pattern check means an id can never point outside the folder. */
-function fileFor(id: string): string {
+function fileFor(id: string, draft = false): string {
   if (!ID_PATTERN.test(id)) throw new Error(`"${id}" isn't a valid case study id`)
-  return path.join(CASE_STUDY_DIR, `${id}.md`)
+  return path.join(draft ? DRAFT_DIR : CASE_STUDY_DIR, `${id}.md`)
 }
 
-/** Ids of every case study file, alphabetically. */
-export function listCaseStudyIds(): string[] {
-  if (!existsSync(CASE_STUDY_DIR)) return []
-  return readdirSync(CASE_STUDY_DIR)
+function idsIn(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
     .filter((f) => f.endsWith(".md"))
     .map((f) => f.slice(0, -3))
     .filter((id) => ID_PATTERN.test(id))
-    .sort()
 }
 
-/** Reads, parses and checks one case study, or returns null if there's no such file. */
-export function readCaseStudy(id: string): CaseStudy | null {
-  const file = fileFor(id)
-  if (!existsSync(file)) return null
-  return checkCaseStudy(parseCaseStudy(id, readFileSync(file, "utf8")))
+/** Ids of every published case study, alphabetically. */
+export function listCaseStudyIds(): string[] {
+  return idsIn(CASE_STUDY_DIR).sort()
+}
+
+/** Every case study the editor knows: published, with a draft, or both. */
+export function listForEditor(): { id: string; published: boolean; draft: boolean }[] {
+  const published = new Set(idsIn(CASE_STUDY_DIR))
+  const drafts = new Set(idsIn(DRAFT_DIR))
+  return [...new Set([...published, ...drafts])].sort().map((id) => ({ id, published: published.has(id), draft: drafts.has(id) }))
+}
+
+/** The Markdown file's text, or null if there's none. */
+export function readMarkdown(id: string, draft = false): string | null {
+  const file = fileFor(id, draft)
+  return existsSync(file) ? readFileSync(file, "utf8") : null
+}
+
+/** Reads, parses and checks one case study (the published one unless `draft`), or null if none. */
+export function readCaseStudy(id: string, draft = false): CaseStudy | null {
+  const markdown = readMarkdown(id, draft)
+  return markdown === null ? null : checkCaseStudy(parseCaseStudy(id, markdown))
 }
 
 /**
@@ -45,12 +64,26 @@ export function hasHandBuiltPage(id: string): boolean {
  * first and then renames it over the old one, so a crash halfway through can't leave a
  * half-written file. 📖 Learn: atomic file writes
  */
-export function writeCaseStudy(raw: unknown): CaseStudy {
+export function writeCaseStudy(raw: unknown, draft = false): CaseStudy {
   const study = checkCaseStudy(raw)
-  const file = fileFor(study.id)
-  mkdirSync(CASE_STUDY_DIR, { recursive: true })
+  const file = fileFor(study.id, draft)
+  mkdirSync(path.dirname(file), { recursive: true })
   const temp = `${file}.tmp`
   writeFileSync(temp, toMarkdown(study), "utf8")
   renameSync(temp, file)
   return study
+}
+
+/** Publishes a draft: checks it once more, writes it as the published file, removes the draft. */
+export function publishDraft(id: string): CaseStudy {
+  const draft = readCaseStudy(id, true)
+  if (!draft) throw new Error("There's no draft to publish")
+  const study = writeCaseStudy(draft)
+  rmSync(fileFor(id, true))
+  return study
+}
+
+/** Throws away a draft, going back to the published version. */
+export function discardDraft(id: string): void {
+  rmSync(fileFor(id, true), { force: true })
 }

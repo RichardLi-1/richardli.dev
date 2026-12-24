@@ -1,19 +1,22 @@
-// The case study editor's save, create, upload and image-list requests.
+// The case study editor's requests: save a draft, publish or discard it, create a case study,
+// upload an image or video, list the site's images and videos, and read both versions of a file.
 // Local only: this file is a route only under `npm run edit` (see pageExtensions in
 // next.config.mjs), and every request is checked again below, as a second lock.
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { NextResponse, type NextRequest } from "next/server"
 import { ID_PATTERN, newCaseStudy, slugify } from "@/lib/case-study"
-import { hasHandBuiltPage, listCaseStudyIds, writeCaseStudy } from "@/lib/case-study-files"
+import { discardDraft, hasHandBuiltPage, listForEditor, publishDraft, readMarkdown, writeCaseStudy } from "@/lib/case-study-files"
 
 const PUBLIC = path.join(process.cwd(), "public")
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
 // Photos only. SVG files can contain scripts, which would run if someone opened the file
 // directly on the site, so an SVG has to be added to public/ by hand instead.
-const UPLOAD_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
-const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
-const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif|svg)$/i
+const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
+const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024 // big files slow the site down for everyone: compress first
+const MEDIA_FILE = /\.(png|jpe?g|webp|gif|avif|svg|mp4|mov|webm)$/i
 
 /**
  * Null if the request may go ahead, else the response refusing it.
@@ -41,24 +44,35 @@ function refuse(request: NextRequest, changesThings: boolean): NextResponse | nu
 
 const error = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
 
-/** GET ?images: every image in public/, newest first, for the editor's picker. */
+/**
+ * GET ?media: every image and video in public/images and public/videos, newest first, for the picker.
+ * GET ?markdown=<id>: the published and draft Markdown, for the "what will change" review.
+ */
 export async function GET(request: NextRequest) {
   const refused = refuse(request, false)
   if (refused) return refused
-  const images: { src: string; modified: number }[] = []
+  const params = new URL(request.url).searchParams
+  const id = params.get("markdown")
+  if (id !== null) {
+    if (!ID_PATTERN.test(id)) return error("Unknown case study")
+    return NextResponse.json({ published: readMarkdown(id), draft: readMarkdown(id, true) })
+  }
+  const files: { src: string; modified: number }[] = []
   const walk = (dir: string) => {
+    if (!existsSync(dir)) return
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (images.length >= 3000) return
+      if (files.length >= 4000) return
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full)
-      else if (IMAGE_FILE.test(entry.name)) {
-        images.push({ src: "/" + path.relative(PUBLIC, full).split(path.sep).join("/"), modified: statSync(full).mtimeMs })
+      else if (MEDIA_FILE.test(entry.name)) {
+        files.push({ src: "/" + path.relative(PUBLIC, full).split(path.sep).join("/"), modified: statSync(full).mtimeMs })
       }
     }
   }
   walk(path.join(PUBLIC, "images"))
-  images.sort((a, b) => b.modified - a.modified)
-  return NextResponse.json({ images: images.map((i) => i.src) })
+  walk(path.join(PUBLIC, "videos"))
+  files.sort((a, b) => b.modified - a.modified)
+  return NextResponse.json({ media: files.map((f) => f.src) })
 }
 
 /** A free file name in `dir`: "photo.jpg", else "photo-2.jpg", "photo-3.jpg"… */
@@ -79,35 +93,46 @@ export async function POST(request: NextRequest) {
     const file = form.get("file")
     if (!ID_PATTERN.test(id)) return error("Unknown case study")
     if (!(file instanceof File)) return error("No file")
-    const ext = UPLOAD_TYPES[file.type]
-    if (!ext) return error("Use a PNG, JPEG, WebP, GIF or AVIF image (SVGs have to be added by hand)")
-    if (file.size > MAX_UPLOAD_BYTES) return error("That image is over 15 MB")
-    const dir = path.join(PUBLIC, "images", "projects", id)
+    const isVideo = file.type in VIDEO_TYPES
+    const ext = IMAGE_TYPES[file.type] ?? VIDEO_TYPES[file.type]
+    if (!ext) return error("Use a PNG, JPEG, WebP, GIF or AVIF image, or an MP4, MOV or WebM video (SVGs have to be added by hand)")
+    if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) return error(isVideo ? "That video is over 100 MB: compress it first" : "That image is over 15 MB")
+    const folder = isVideo ? ["videos", "projects", id] : ["images", "projects", id]
+    const dir = path.join(PUBLIC, ...folder)
     mkdirSync(dir, { recursive: true })
-    const name = freeName(dir, slugify(file.name.replace(/\.[^.]+$/, "")) || "image", ext)
+    const name = freeName(dir, slugify(file.name.replace(/\.[^.]+$/, "")) || (isVideo ? "video" : "image"), ext)
     writeFileSync(path.join(dir, name), Buffer.from(await file.arrayBuffer()))
-    return NextResponse.json({ src: `/images/projects/${id}/${name}` })
+    return NextResponse.json({ src: `/${folder.join("/")}/${name}` })
   }
 
   const body = await request.json().catch(() => null)
-  if (body?.action === "save") {
+  /** Runs one action, turning any problem (a failed check, a missing file) into a readable error. */
+  const attempt = (action: () => unknown) => {
     try {
-      return NextResponse.json({ study: writeCaseStudy(body.study) })
+      return NextResponse.json(action() ?? { ok: true })
     } catch (err) {
-      return error(err instanceof Error ? err.message : "Couldn't save")
+      return error(err instanceof Error ? err.message : "Something went wrong")
     }
+  }
+  // Saving only ever writes the draft. The published file changes only through "publish".
+  if (body?.action === "save") return attempt(() => ({ study: writeCaseStudy(body.study, true) }))
+  if (body?.action === "publish" || body?.action === "discard") {
+    const id = String(body.id ?? "")
+    if (!ID_PATTERN.test(id)) return error("Unknown case study")
+    return body.action === "publish" ? attempt(() => ({ study: publishDraft(id) })) : attempt(() => discardDraft(id))
   }
   if (body?.action === "create") {
     const id = String(body.id ?? "")
     const title = String(body.title ?? "").trim()
     if (!ID_PATTERN.test(id)) return error("The address should be lowercase letters, numbers and dashes")
     if (!title) return error("Give it a title")
-    if (listCaseStudyIds().includes(id)) return error(`There's already a case study called "${id}"`)
+    if (listForEditor().some((s) => s.id === id)) return error(`There's already a case study called "${id}"`)
     // A folder already in app/ (a page, /api, /edit…) owns that address
     if (existsSync(path.join(process.cwd(), "app", id)) || hasHandBuiltPage(id)) {
       return error(`/${id} is already a page on the site`)
     }
-    return NextResponse.json({ study: writeCaseStudy(newCaseStudy(id, title)) })
+    // A new case study starts as a draft: nothing enters git until it's published
+    return NextResponse.json({ study: writeCaseStudy(newCaseStudy(id, title), true) })
   }
   return error("Unknown request")
 }

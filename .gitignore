@@ -46,3 +46,6 @@ posthog-setup-report.md
 
 # Generated before every dev/build by scripts/generate-image-placeholders.mjs
 lib/image-placeholders.json
+
+# Case study editor drafts: work in progress, kept out of git until published (lib/case-study-files.ts)
+/content/case-studies/.drafts/

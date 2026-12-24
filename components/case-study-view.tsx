@@ -147,9 +147,9 @@ function BlockView({ block, at, projectId, inSubsection, edit }: { block: Block;
   switch (block.type) {
     case "paragraph": {
       const body = text("text", block.text, formatted(block.text), "Write something…", { multiline: true, formatted: true })
-      if (!block.icon?.src && !edit?.media) return <p className={gap}>{body}</p>
-      if (!block.icon?.src) return <p className={gap}>{body}</p>
-      const icon = <img src={block.icon.src} alt={block.icon.alt} width={48} height={48} className="shrink-0" />
+      // A paragraph with no icon; or one being added in the editor, which has no file yet
+      if (!block.icon || (!block.icon.src && !edit)) return <p className={gap}>{body}</p>
+      const icon = block.icon.src ? <img src={block.icon.src} alt={block.icon.alt} width={48} height={48} className="shrink-0" /> : null
       return (
         <div className="mb-4 flex items-center gap-4">
           {edit ? edit.media({ path: [...at, "icon"], kind: "icon", display: icon }) : icon}

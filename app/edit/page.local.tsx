@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { existsSync } from "node:fs"
 import path from "node:path"
-import { hasHandBuiltPage, listCaseStudyIds, readCaseStudy } from "@/lib/case-study-files"
+import { hasHandBuiltPage, listForEditor, readCaseStudy } from "@/lib/case-study-files"
 import { NewCaseStudyForm } from "@/components/case-study-editor"
 import { mainProjects } from "@/components/mainProjects"
 
@@ -19,8 +19,13 @@ function handBuiltOnly(markdownIds: string[]): string[] {
 }
 
 export default function EditorHome() {
-  const ids = listCaseStudyIds()
-  const studies = ids.map((id) => ({ id, title: readCaseStudy(id)?.title ?? id, handBuilt: hasHandBuiltPage(id) }))
+  const all = listForEditor()
+  const ids = all.map((s) => s.id)
+  const studies = all.map((s) => ({
+    ...s,
+    title: (s.draft ? readCaseStudy(s.id, true) : readCaseStudy(s.id))?.title ?? s.id,
+    handBuilt: hasHandBuiltPage(s.id),
+  }))
   const notYet = handBuiltOnly(ids)
   return (
     <div className="page-bg fixed inset-0 z-[60] overflow-auto" style={{ fontFamily: "var(--font-ui)" }}>
@@ -32,7 +37,9 @@ export default function EditorHome() {
             <li key={s.id} className="flex items-baseline justify-between gap-4 py-4">
               <Link href={`/edit/${s.id}`} className="text-lg hover:underline" style={{ color: "var(--text)" }}>{s.title}</Link>
               <span className="text-sm" style={{ color: "var(--text-3)" }}>
-                /{s.id}{s.handBuilt ? " · live page is still hand-built" : ""}
+                /{s.id}
+                {!s.published ? " · new, not published" : s.draft ? " · unpublished changes" : ""}
+                {s.handBuilt ? " · live page is still hand-built" : ""}
               </span>
             </li>
           ))}
