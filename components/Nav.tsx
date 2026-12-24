@@ -23,7 +23,7 @@ export default function Nav() {
       <Link
         href="/"
         style={{
-          fontFamily: "'Toronto Subway', 'Helvetica Neue', sans-serif",
+          fontFamily: "var(--font-ui)",
           fontSize: "13px",
           letterSpacing: "0.08em",
           textTransform: "uppercase",
@@ -37,7 +37,7 @@ export default function Nav() {
         <Link
           href="/"
           style={{
-            fontFamily: "'Toronto Subway', 'Helvetica Neue', sans-serif",
+            fontFamily: "var(--font-ui)",
             fontSize: "11px",
             letterSpacing: "0.08em",
             textTransform: "uppercase",
@@ -50,7 +50,7 @@ export default function Nav() {
         <Link
           href="/#projects"
           style={{
-            fontFamily: "'Toronto Subway', 'Helvetica Neue', sans-serif",
+            fontFamily: "var(--font-ui)",
             fontSize: "11px",
             letterSpacing: "0.08em",
             textTransform: "uppercase",
@@ -63,7 +63,7 @@ export default function Nav() {
         <Link
           href="/transit/photography"
           style={{
-            fontFamily: "'Toronto Subway', 'Helvetica Neue', sans-serif",
+            fontFamily: "var(--font-ui)",
             fontSize: "11px",
             letterSpacing: "0.08em",
             textTransform: "uppercase",
@@ -76,7 +76,7 @@ export default function Nav() {
         <Link
           href="/transit/fanning"
           style={{
-            fontFamily: "'Toronto Subway', 'Helvetica Neue', sans-serif",
+            fontFamily: "var(--font-ui)",
             fontSize: "11px",
             letterSpacing: "0.08em",
             textTransform: "uppercase",

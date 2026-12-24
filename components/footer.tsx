@@ -2,12 +2,30 @@
 import type React from "react"
 import { useState, useEffect } from "react"
 import { Github, Linkedin } from "lucide-react"
+import { Glass } from "glisse"
 import { Changelog, entries } from "@/components/changelog"
+import { XLogo } from "@/components/animated-header"
 import { trackEvent } from "@/lib/track"
 
-const base: React.CSSProperties = { fontFamily: "'Toronto Subway', sans-serif", color: "var(--text-3)" }
+const base: React.CSSProperties = { fontFamily: "var(--font-ui)", color: "var(--text-3)" }
 
 const EMAIL = "r575li@uwaterloo.ca"
+
+const ORB_SIZE = 40 // px, same height as the header's glass pills
+
+// One "orb": its own piece of glass, in the header's glass (.glass-control) and at the
+// header's size (40px tall, 20px corners), so a 40px-wide icon comes out as a circle.
+// A <Glass> around the link, not Glisse's <Button>: Button can only be a <button>, and
+// these need to stay real links (cmd-click, copy link, search engines).
+// `interactive` makes it light up and swell when pressed, like the mobile header's name.
+function Orb({ children }: { children: React.ReactNode }) {
+  return (
+    <Glass interactive className="glass-control shrink-0" style={{ borderRadius: ORB_SIZE / 2 }}>
+      {children}
+      <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
+    </Glass>
+  )
+}
 
 // Shared icon-link styling — mirrors the header's social buttons so footer feels of-a-piece.
 // Hover lightens to --text (full opacity) for a subtle "press" effect on cold links.
@@ -15,23 +33,26 @@ function SocialIcon({
   href, label, external, onClick, children,
 }: { href: string; label: string; external?: boolean; onClick?: () => void; children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noopener noreferrer" : undefined}
-      onClick={onClick}
-      aria-label={label}
-      style={{
-        display: "inline-flex", alignItems: "center", justifyContent: "center",
-        width: 28, height: 28, borderRadius: 8,
-        color: "var(--text-3)", transition: "color 0.15s",
-      }}
-      // Hover background comes from the iPad cursor's platter (components/ipad-cursor.tsx)
-      onMouseEnter={e => { e.currentTarget.style.color = "var(--text)" }}
-      onMouseLeave={e => { e.currentTarget.style.color = "var(--text-3)" }}
-    >
-      {children}
-    </a>
+    <Orb>
+      <a
+        href={href}
+        target={external ? "_blank" : undefined}
+        rel={external ? "noopener noreferrer" : undefined}
+        onClick={onClick}
+        aria-label={label}
+        style={{
+          display: "inline-flex", alignItems: "center", justifyContent: "center",
+          // Fills the orb, so the whole circle is clickable
+          width: ORB_SIZE, height: ORB_SIZE, borderRadius: ORB_SIZE / 2,
+          color: "var(--text-3)", transition: "color 0.15s",
+        }}
+        // Hover background comes from the iPad cursor's platter (components/ipad-cursor.tsx)
+        onMouseEnter={e => { e.currentTarget.style.color = "var(--text)" }}
+        onMouseLeave={e => { e.currentTarget.style.color = "var(--text-3)" }}
+      >
+        {children}
+      </a>
+    </Orb>
   )
 }
 
@@ -82,27 +103,33 @@ export function Footer() {
         {/* Bottom row: social icons on the left, version pill on the right.
             Removed the hairline divider above this row for a less boxy look —
             the social icons now provide the visual anchor on the bottom-left. */}
-        <div className="mt-8 flex items-center justify-between gap-4">
+        {/* flex-wrap: on phones the orbs fill most of the row, so the version label drops
+            to its own line instead of being squeezed or pushed off screen.
+            📖 Learn: CSS flex-wrap */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           {/* Social icons — same handles/tracking as the desktop nav at animated-header.tsx:653-655 */}
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Email shows as text and copies on click (instead of a mailto icon) */}
-            <button
-              onClick={copyEmail}
-              aria-live="polite" // screen readers announce the switch to "Copied!"
-              style={{
-                ...base, fontSize: "14px",
-                background: "none", border: "none", cursor: "pointer", padding: "0 6px",
-                display: "inline-grid", transition: "color 0.15s",
-              }}
-              onMouseEnter={e => (e.currentTarget.style.color = "var(--text)")}
-              onMouseLeave={e => (e.currentTarget.style.color = "var(--text-3)")}
-            >
-              {/* Both labels share one grid cell. The hidden one still takes up space, so the
-                  button stays as wide as the email and the icons beside it don't jump.
-                  📖 Learn: CSS grid stacking with grid-area: 1 / 1 */}
-              <span style={{ gridArea: "1 / 1", visibility: emailCopied ? "hidden" : "visible" }}>{EMAIL}</span>
-              <span style={{ gridArea: "1 / 1", visibility: emailCopied ? "visible" : "hidden" }}>Copied!</span>
-            </button>
+            <Orb>
+              <button
+                onClick={copyEmail}
+                aria-live="polite" // screen readers announce the switch to "Copied!"
+                style={{
+                  ...base, fontSize: "14px",
+                  background: "none", border: "none", cursor: "pointer", padding: "0 16px",
+                  height: ORB_SIZE, borderRadius: ORB_SIZE / 2,
+                  display: "inline-grid", alignItems: "center", transition: "color 0.15s",
+                }}
+                onMouseEnter={e => (e.currentTarget.style.color = "var(--text)")}
+                onMouseLeave={e => (e.currentTarget.style.color = "var(--text-3)")}
+              >
+                {/* Both labels share one grid cell. The hidden one still takes up space, so the
+                    button stays as wide as the email and the icons beside it don't jump.
+                    📖 Learn: CSS grid stacking with grid-area: 1 / 1 */}
+                <span style={{ gridArea: "1 / 1", visibility: emailCopied ? "hidden" : "visible" }}>{EMAIL}</span>
+                <span style={{ gridArea: "1 / 1", visibility: emailCopied ? "visible" : "hidden" }}>Copied!</span>
+              </button>
+            </Orb>
             <SocialIcon
               href="https://github.com/RichardLi-1"
               label="GitHub"
@@ -119,6 +146,19 @@ export function Footer() {
             >
               <Linkedin className="w-4 h-4" />
             </SocialIcon>
+            {/* Desktop only. The wrapper does the hiding because SocialIcon sets display as an
+                inline style, which would beat a `hidden` class put on the link itself.
+                📖 Learn: CSS specificity (inline styles vs classes) */}
+            <span className="hidden md:inline-flex">
+              <SocialIcon
+                href="https://x.com/transitfanner"
+                label="X"
+                external
+                onClick={() => trackEvent("𝕏 X clicked", { location: "footer" })}
+              >
+                <XLogo className="w-3.5 h-3.5" />
+              </SocialIcon>
+            </span>
           </div>
 
           <div className="flex items-center gap-2">

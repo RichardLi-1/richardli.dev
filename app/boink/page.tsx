@@ -1,4 +1,6 @@
 "use client"
+// Glisse liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
@@ -59,7 +61,8 @@ export default function BoinkProjectPage() {
           <StaggeredContent delay={0}>
             {" "}
             {/* Changed from 200 */}
-            <div className={`relative text-left mb-8 ${isPanel ? "pr-20" : ""}`}>
+            {/* pr-28 (112px) in panel mode leaves room for the two 40px Glisse panel buttons, their gap and the right-4 offset */}
+            <div className={`relative text-left mb-8 ${isPanel ? "pr-28" : ""}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h1 className="text-4xl font-bold flex min-w-0 items-center gap-2">
                   <CaseStudyImage src="/images/projects/boink/logo.webp" alt="Bo!nk Logo" className="w-8 h-8 shrink-0 object-contain rounded-md" />
@@ -92,12 +95,8 @@ export default function BoinkProjectPage() {
               <p className="text-lg text-[var(--text-2)]">Game</p>
               {isPanel && (
                 <span className="absolute right-0 top-0.5 flex gap-1">
-                  <button type="button" onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page">
-                    <ArrowUpRight className="h-6 w-6" />
-                  </button>
-                  <button type="button" onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} aria-label="Close panel">
-                    <X className="h-6 w-6" />
-                  </button>
+                  <Button icon={<ArrowUpRight className="h-5 w-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page" />
+                  <Button icon={<X className="h-5 w-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} aria-label="Close panel" />
                 </span>
               )}
             </div>

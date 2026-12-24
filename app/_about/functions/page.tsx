@@ -123,7 +123,7 @@ function StickyScene() {
           {/* Quote text */}
           <p
             style={{
-              fontFamily: "'Toronto Subway', sans-serif",
+              fontFamily: "var(--font-ui)",
               fontSize: "clamp(2.2rem, 6vw, 5.5rem)",
               lineHeight: 1.1,
               color: "var(--text)",
@@ -228,7 +228,7 @@ function ClosingQuote() {
     >
       <p
         style={{
-          fontFamily: "'Toronto Subway', sans-serif",
+          fontFamily: "var(--font-ui)",
           fontSize: "clamp(1.4rem, 3.5vw, 2.6rem)",
           lineHeight: 1.3,
           color: "var(--text)",
@@ -271,7 +271,7 @@ export default function FunctionsPage() {
           <h1 style={{ fontSize: "clamp(3rem, 8vw, 7rem)", lineHeight: 1, marginBottom: 12 }}>
             Functions
           </h1>
-          <p style={{ fontFamily: "'Toronto Subway', sans-serif", fontSize: "clamp(0.9rem, 2vw, 1.1rem)", color: "var(--text-3)", letterSpacing: "0.05em" }}>
+          <p style={{ fontFamily: "var(--font-ui)", fontSize: "clamp(0.9rem, 2vw, 1.1rem)", color: "var(--text-3)", letterSpacing: "0.05em" }}>
             Welcome in!
           </p>
         </section>

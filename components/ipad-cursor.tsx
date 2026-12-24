@@ -47,6 +47,9 @@ const LIFT_GROWTH_PX = 16 // a lifted card grows by ~this many px on its long si
 const GLARE_ALPHA = 0.5 // brightness of the white spot on a lifted card
 const LIFT_MIN_WIDTH = 160 // clickable things at least this big get "lift" instead of "highlight"
 const LIFT_MIN_HEIGHT = 100
+// Temporarily off: big tiles keep the plain dot instead of lifting.
+// Flip back to true to bring the lift (scale + shadow + glare) back everywhere.
+const LIFT_ENABLED = false
 const PRESS_SCALE = 0.97 // buttons dip slightly while pressed
 
 // Spring presets. stiffness = how hard it pulls toward the target,
@@ -120,6 +123,10 @@ interface Target {
   cornerShape: string // highlight mode: the element's CSS corner-shape (e.g. "squircle"); "" = round
   beamHeight: number
   clipEls: HTMLElement[] // highlight mode: ancestors that clip the element (scroll areas etc.)
+  // highlight mode: the glass the element sits on, which has to drift along with
+  // the platter or the two come apart (see findGlassUnder). At most one is set.
+  thumbEl: HTMLElement | null // a segmented control's thumb, behind its selected segment
+  onGlassPill: boolean // `el` is a whole <Glass> pill, not just the link filling it
 }
 
 const baseTarget: Target = {
@@ -134,6 +141,8 @@ const baseTarget: Target = {
   beamHeight: 0,
   clipEls: [],
   cornerShape: "",
+  thumbEl: null,
+  onGlassPill: false,
 }
 const DEFAULT_TARGET: Target = baseTarget
 const HIDDEN_TARGET: Target = { ...baseTarget, mode: "hidden" }
@@ -148,6 +157,11 @@ interface Spring {
 /** Per-element animation state for a highlighted/lifted element. */
 interface ElementEffect {
   el: HTMLElement
+  // Which CSS property carries the drift. Glisse writes `translate` and `scale` on a
+  // <Glass> itself (its press swell), so on those we use `transform`, which it leaves
+  // alone. On a thumb it's the other way round: Glisse uses `transform`, we use `translate`.
+  // 📖 Learn: CSS individual transform properties (translate, scale) vs transform
+  moveWith: "translate" | "transform"
   kind: "highlight" | "lift"
   radius: number
   tx: Spring // parallax offset x (px)
@@ -157,7 +171,7 @@ interface ElementEffect {
   growthPx: number // how many px the long side grows when lifted
   glareAlpha: number // brightness of the glare spot when lifted
   // Inline styles the element had before we touched it, restored on release.
-  saved: { translate: string; scale: string; boxShadow: string; transition: string }
+  saved: { translate: string; scale: string; transform: string; boxShadow: string; transition: string }
   baseShadow: string
 }
 
@@ -273,6 +287,28 @@ function findClipAncestors(el: HTMLElement): HTMLElement[] {
   return clips
 }
 
+/**
+ * The glass shape an element sits on, if there is one. A highlighted element drifts
+ * a few px toward the pointer and the platter drifts with it, but these shapes are
+ * separate elements. Left behind, they showed as a second outline next to the platter,
+ * so they get moved too:
+ *   • thumb: the white pill behind the selected segment of a Glisse segmented control
+ *   • pill: a <Glass> that one link or button fills (the header's name, the footer's orbs)
+ * offsetWidth/offsetHeight, not getBoundingClientRect: they ignore transforms, so a
+ * pill that's drifting or mid-press still compares correctly.
+ * 📖 Learn: offsetWidth vs getBoundingClientRect
+ */
+function findGlassUnder(el: HTMLElement): { thumb: HTMLElement | null; pill: HTMLElement | null } {
+  const segmented = el.closest(".lg-segmented")
+  if (segmented) return { thumb: segmented.querySelector<HTMLElement>(".lg-segmented-thumb"), pill: null }
+
+  const glass = el.parentElement?.closest<HTMLElement>(".lg-glass") ?? null
+  // 1px of slack: offsetWidth rounds to whole pixels. A glass bar holding several
+  // links (the header's icons) is much bigger than any one of them, so it doesn't count.
+  const fills = glass && Math.abs(glass.offsetWidth - el.offsetWidth) <= 1 && Math.abs(glass.offsetHeight - el.offsetHeight) <= 1
+  return { thumb: null, pill: fills ? glass : null }
+}
+
 /** Decides what the pointer should do for whatever is under (x, y). */
 function resolveTarget(x: number, y: number): Target {
   const hit = document.elementFromPoint(x, y)
@@ -315,6 +351,10 @@ function resolveTarget(x: number, y: number): Target {
 
     const isBig = rect.width >= LIFT_MIN_WIDTH && rect.height >= LIFT_MIN_HEIGHT
     if (attr === "lift" || (attr !== "highlight" && isBig)) {
+      // Lift is paused (see LIFT_ENABLED), so show the plain dot. Falling through
+      // to "highlight" instead would draw a grey platter around the whole card.
+      if (!LIFT_ENABLED) return DEFAULT_TARGET
+
       // `transform`-type properties don't apply to inline elements (like a
       // <Link> wrapping a card), so lift its first block child instead.
       const explicitSurface = interactive.querySelector<HTMLElement>("[data-cursor-surface]")
@@ -330,6 +370,7 @@ function resolveTarget(x: number, y: number): Target {
       }
     }
 
+    const { thumb, pill } = findGlassUnder(interactive)
     // Only bare inline text links get breathing room around them. Anything
     // block/flex (nav pills, icon buttons, rows) already has a deliberate box
     // and radius, so the platter hugs that shape exactly; padding it would
@@ -338,8 +379,9 @@ function resolveTarget(x: number, y: number): Target {
     return {
       ...baseTarget,
       mode: "highlight",
-      el: interactive,
-      fxEl: isInline ? null : interactive, // translate has no effect on inline boxes
+      // On a glass pill, highlight and move the whole pill: the link inside comes along
+      el: pill ?? interactive,
+      fxEl: pill ?? (isInline ? null : interactive), // translate has no effect on inline boxes
       isInline,
       radius: parseRadius(style, rect.width, rect.height, 8),
       // Copy squircle corners too: a round platter behind a squircle button
@@ -347,9 +389,13 @@ function resolveTarget(x: number, y: number): Target {
       // Browsers without corner-shape return "" here, and both stay round.
       // 📖 Learn: CSS corner-shape
       cornerShape: readCornerShape(style),
-      padX: needsPadding ? HIGHLIGHT_PAD_X : 0,
-      padY: needsPadding ? HIGHLIGHT_PAD_Y : 0,
-      clipEls: findClipAncestors(interactive),
+      // On a segment, match the thumb's size, not the segment's. The thumb is 2px
+      // smaller on every side, so this padding is negative.
+      padX: thumb ? (thumb.offsetWidth - interactive.offsetWidth) / 2 : needsPadding ? HIGHLIGHT_PAD_X : 0,
+      padY: thumb ? (thumb.offsetHeight - interactive.offsetHeight) / 2 : needsPadding ? HIGHLIGHT_PAD_Y : 0,
+      thumbEl: thumb,
+      onGlassPill: pill !== null,
+      clipEls: findClipAncestors(pill ?? interactive),
     }
   }
 
@@ -370,6 +416,14 @@ const VIDEO_CHECK_MS = 200 // re-check this often while resting over a playing v
 // Wait this long after the last scroll before checking. Sampling a video means
 // copying a frame back from the GPU, which made scrolling choppy over video cards.
 const SCROLL_SETTLE_MS = 150
+// Working out what's under the pointer (elementFromPoint, style reads) can force
+// the browser to lay out the page, which is slow while the page is still loading
+// or the device is struggling. If one lookup took longer than this, the next ones
+// are spaced out in proportion to its cost, so the dot keeps following the mouse
+// every frame instead of the lookups eating the frame. On a healthy device they
+// cost well under this and the spacing never kicks in.
+const SLOW_LOOKUP_MS = 3
+const SLOW_LOOKUP_SPACING = 4 // wait this many times the lookup's cost before the next one
 const SAMPLE_SIZE = 4 // the patch under the dot is averaged down to 4×4 pixels
 
 /**
@@ -410,8 +464,16 @@ function createBrightnessSampler() {
     return weight / (size * size) < 0.5 ? null : total / weight
   }
 
-  /** The patch of an image/video frame under (x, y), honouring object-fit. Null if unreadable. */
-  function sampleMedia(el: HTMLImageElement | HTMLVideoElement, x: number, y: number): number | null {
+  /**
+   * The patch of an image/video frame under (x, y), honouring object-fit. Null if unreadable.
+   * Async on purpose: drawing the image straight onto a canvas makes the browser
+   * decode the *whole* image on the main thread the first time, which froze the
+   * page (and the cursor) for hundreds of ms on a slow device while images were
+   * still loading. createImageBitmap does the decode, crop and shrink on a
+   * background thread and hands back a tiny bitmap.
+   * 📖 Learn: createImageBitmap (crop + resize options), async/await
+   */
+  async function sampleMedia(el: HTMLImageElement | HTMLVideoElement, x: number, y: number): Promise<number | null> {
     if (!ctx) return null
     const isVideo = el instanceof HTMLVideoElement
     if (isVideo && el.readyState < 2) return null // HAVE_CURRENT_DATA: no frame to read yet
@@ -448,9 +510,16 @@ function createBrightnessSampler() {
     const width = Math.max(1, Math.min(radiusX * 2, srcW - left))
     const height = Math.max(1, Math.min(radiusY * 2, srcH - top))
 
+    if (typeof createImageBitmap !== "function") return null
     try {
+      const bitmap = await createImageBitmap(el, Math.floor(left), Math.floor(top), Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)), {
+        resizeWidth: SAMPLE_SIZE,
+        resizeHeight: SAMPLE_SIZE,
+        resizeQuality: "low",
+      })
       ctx.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE)
-      ctx.drawImage(el, left, top, width, height, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE)
+      ctx.drawImage(bitmap, 0, 0)
+      bitmap.close()
       return readAverage(SAMPLE_SIZE)
     } catch {
       // SecurityError: a file from another domain "taints" the canvas, and the
@@ -476,11 +545,11 @@ function createBrightnessSampler() {
    * Our own cursor is pointer-events: none, so it's never in the list.
    * `video` is set when the answer came from a video, so it can be re-checked.
    */
-  function sampleAt(x: number, y: number): { value: number | null; video: HTMLVideoElement | null } {
+  async function sampleAt(x: number, y: number): Promise<{ value: number | null; video: HTMLVideoElement | null }> {
     for (const el of document.elementsFromPoint(x, y)) {
       if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement) {
         if (parseFloat(getComputedStyle(el).opacity) < 0.5) continue // fading out (e.g. image cycler)
-        const value = sampleMedia(el, x, y)
+        const value = await sampleMedia(el, x, y)
         if (value !== null) return { value, video: el instanceof HTMLVideoElement ? el : null }
         continue // unreadable: look at what's behind it
       }
@@ -498,6 +567,27 @@ function createBrightnessSampler() {
 
 // ── The engine ───────────────────────────────────────────────────────────────
 // Plain closure (not a React component) that owns all per-frame state.
+// Glisse controls that lift a glass "lens" over the segment you press (the
+// header's segmented nav). While one is lifted, the pointer hands off to the lens
+// instead of drawing its own platter as well: see the hand-off in updateTargets.
+const GLASS_LENS_CONTROLS = ".lg-segmented, .lg-tab-bar"
+
+/**
+ * True if pressing `el` makes it light up in HDR (globals.css, "HDR light on the glass").
+ * The grey highlight sits on top and would dull that light, so it hides during the press.
+ */
+function glowsOnPress(el: HTMLElement): boolean {
+  const html = document.documentElement
+  if (html.dataset.hdr !== "on" || html.classList.contains("hc")) return false // hc: the site's high contrast mode
+  return el.querySelector(":scope > .hdr-light:not([data-fill-only])") !== null
+}
+
+/** The lens of a Glisse control that's lifted right now (pressed), or null. */
+function liftedLensOf(control: HTMLElement): HTMLElement | null {
+  if (!control.isConnected || !control.hasAttribute("data-lifted")) return null
+  return control.querySelector<HTMLElement>(".lg-tab-lens")
+}
+
 function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const root = document.documentElement
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -508,6 +598,12 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   let lastFrameMouseY = mouseY
   let hasPointer = false // false until the first mouse move, and while outside the window
   let pressed = false
+  // The Glisse control the mouse button went down on, if any (see GLASS_LENS_CONTROLS).
+  // Remembered at press time, not looked up under the pointer: while you drag a
+  // lens, Glisse captures the pointer and the mouse can leave the control.
+  let pressedControl: HTMLElement | null = null
+  let handingOff = false // the platter is morphing into (or hidden under) a Glisse lens
+  let hiddenForGlow = false // the platter is out of the way of a pressed button's HDR light
   let dirty = true // "something changed, re-check what's under the pointer"
   let target: Target = HIDDEN_TARGET
 
@@ -520,6 +616,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const opacity = makeSpring(0)
 
   let activeFx: ElementEffect | null = null
+  let thumbFx: ElementEffect | null = null // the segmented control's thumb, while over one of its segments
   const releasingFx: ElementEffect[] = [] // elements springing back to rest after the pointer left
   let glareFx: ElementEffect | null = null
   let glareBase: { cx: number; cy: number; w: number; h: number } | null = null
@@ -542,6 +639,10 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   let lastContrastCheck = 0
   let contrastTimer = 0
   let lastScrollAt = 0 // see SCROLL_SETTLE_MS
+  let contrastInFlight = false // a brightness sample is being decoded in the background
+  let contrastAgain = false // the pointer moved meanwhile: sample again when it lands
+  let lastLookupAt = 0 // see SLOW_LOOKUP_MS
+  let lastLookupCost = 0
 
   root.classList.add("ipad-cursor-on")
 
@@ -551,18 +652,23 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     const saved = {
       translate: el.style.getPropertyValue("translate"),
       scale: el.style.getPropertyValue("scale"),
+      transform: el.style.transform,
       boxShadow: el.style.boxShadow,
       transition: el.style.transition,
     }
     // If the element already transitions e.g. `all 0.3s`, the browser would
     // smooth out our per-frame values and make them lag. Appending
     // "translate 0s, scale 0s" overrides just those properties (later entries win).
+    // Glisse's glass only ever transitions its colour and opacity, and changes those
+    // timings while pressed, so leave its transition alone.
     const existing = computed.transition
-    if (existing && !existing.startsWith("all 0s")) {
+    const isGlisse = el.matches(".lg-glass:not(.lg-button), .lg-segmented-thumb")
+    if (existing && !existing.startsWith("all 0s") && !isGlisse) {
       el.style.transition = `${existing}, translate 0s, scale 0s, box-shadow 0s`
     }
     return {
       el,
+      moveWith: el.matches(".lg-glass:not(.lg-button)") ? "transform" : "translate",
       kind: "highlight",
       radius: 0,
       tx: makeSpring(0),
@@ -580,6 +686,10 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   }
 
   function restoreFx(fx: ElementEffect) {
+    if (fx.moveWith === "transform") {
+      fx.el.style.transform = fx.saved.transform // the only property we touched
+      return
+    }
     fx.el.style.setProperty("translate", fx.saved.translate)
     fx.el.style.setProperty("scale", fx.saved.scale)
     fx.el.style.boxShadow = fx.saved.boxShadow
@@ -601,9 +711,30 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     return createFx(el)
   }
 
-  function stepFx(fx: ElementEffect, dt: number) {
-    stepSpring(fx.tx, PARALLAX_SPRING, dt)
-    stepSpring(fx.ty, PARALLAX_SPRING, dt)
+  /**
+   * Switches an effect slot to another element. If the old element is gone from the
+   * page, it was redrawn rather than left: every page renders its own header, so
+   * clicking a nav link swaps the button under a still mouse for a new copy. The copy
+   * carries on from the old one's drift instead of starting again from zero.
+   */
+  function switchFx(from: ElementEffect | null, nextEl: HTMLElement | null): ElementEffect | null {
+    if (from) releaseFx(from)
+    const next = nextEl ? claimFx(nextEl) : null
+    if (from && next && !from.el.isConnected) {
+      snap(next.tx, from.tx.value)
+      snap(next.ty, from.ty.value)
+    }
+    return next
+  }
+
+  /**
+   * `drift` is the spring the offset moves on. Over glass it has to be the platter's
+   * own POSITION_SPRING: two springs with different settings heading for the same spot
+   * take different paths, so the glass would peek out whenever the mouse moved.
+   */
+  function stepFx(fx: ElementEffect, dt: number, drift = PARALLAX_SPRING) {
+    stepSpring(fx.tx, drift, dt)
+    stepSpring(fx.ty, drift, dt)
     stepSpring(fx.scale, LIFT_SPRING, dt)
     stepSpring(fx.lift, LIFT_SPRING, dt)
   }
@@ -613,6 +744,10 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   }
 
   function renderFx(fx: ElementEffect) {
+    if (fx.moveWith === "transform") {
+      fx.el.style.transform = `translate(${fx.tx.value}px, ${fx.ty.value}px) scale(${fx.scale.value})`
+      return
+    }
     fx.el.style.setProperty("translate", `${fx.tx.value}px ${fx.ty.value}px`)
     fx.el.style.setProperty("scale", `${fx.scale.value}`)
     const l = Math.max(0, fx.lift.value)
@@ -662,8 +797,10 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
 
     const nextFxEl = next.mode === "highlight" || next.mode === "lift" ? next.fxEl : null
     if ((activeFx?.el ?? null) !== nextFxEl) {
-      if (activeFx) releaseFx(activeFx)
-      activeFx = nextFxEl ? claimFx(nextFxEl) : null
+      activeFx = switchFx(activeFx, nextFxEl)
+    }
+    if ((thumbFx?.el ?? null) !== next.thumbEl) {
+      thumbFx = switchFx(thumbFx, next.thumbEl)
     }
     if (activeFx) {
       activeFx.kind = next.mode === "lift" ? "lift" : "highlight"
@@ -693,8 +830,42 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
 
     glareBase = null
     clip = null
+    hiddenForGlow = false
 
-    switch (target.mode) {
+    // ── Hand-off to a Glisse lens ──
+    // Pressing a segment of a Glisse segmented control lifts Glisse's own glass
+    // lens over it. Two shapes at once (our grey platter and the lens) looked
+    // doubled, so instead the platter takes the lens's exact box and fades out:
+    // the springs carry it from the segment out to the lens's size, so the
+    // highlight visibly grows into the glass. It keeps tracking the lens while
+    // you hold or drag. On release the targets go back to the segment, and the
+    // same springs shrink it back out of the lens as it fades in.
+    // getBoundingClientRect includes the lens's scale transform, so this is the
+    // lens's size on screen, growth and all.
+    // 📖 Learn: getBoundingClientRect and CSS transforms
+    const lens = pressed && pressedControl ? liftedLensOf(pressedControl) : null
+    handingOff = lens !== null
+    if (lens) {
+      const box = lens.getBoundingClientRect()
+      x.target = box.left + box.width / 2
+      y.target = box.top + box.height / 2
+      w.target = box.width
+      h.target = box.height
+      r.target = Math.min(box.width, box.height) / 2 // the lens is a pill
+      opacity.target = 0
+      // Glisse draws a magnified copy of the label inside the lens, so the
+      // segment underneath shouldn't drift (parallax) or dip (press) out from under it.
+      if (activeFx) {
+        activeFx.tx.target = 0
+        activeFx.ty.target = 0
+        activeFx.scale.target = 1
+        activeFx.lift.target = 0
+      }
+      if (thumbFx) {
+        thumbFx.tx.target = 0
+        thumbFx.ty.target = 0
+      }
+    } else switch (target.mode) {
       case "default":
       case "hidden":
       case "native": {
@@ -731,21 +902,41 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
         const nx = clamp((mouseX - base.cx) / (base.w / 2), -1, 1)
         const ny = clamp((mouseY - base.cy) / (base.h / 2), -1, 1)
         const parallax = reducedMotion ? 0 : HIGHLIGHT_PARALLAX
+        // No dip on glass that has its own press effect: a segment lifts a lens, and
+        // <Glass interactive> swells instead
+        const ownPress = target.thumbEl !== null || (target.onGlassPill && el.hasAttribute("data-interactive"))
+        const pressScale = pressed && !ownPress ? PRESS_SCALE : 1
         const offX = nx * parallax
         const offY = ny * parallax
         if (activeFx) {
           activeFx.tx.target = offX
           activeFx.ty.target = offY
-          activeFx.scale.target = pressed ? PRESS_SCALE : 1
+          activeFx.scale.target = pressScale
           activeFx.lift.target = 0
         }
-        const platterScale = pressed ? PRESS_SCALE : 1
+        if (thumbFx) {
+          // The thumb only comes along when it's behind this segment, not another one.
+          // Go by where it is, not by Glisse's data-selected: after a click the thumb
+          // slides over straight away, but data-selected waits for the new page to load.
+          const thumb = measureBase(thumbFx.el, thumbFx, false)
+          const behind = Math.abs(thumb.cx - base.cx) < base.w / 2
+          thumbFx.tx.target = behind ? offX : 0
+          thumbFx.ty.target = behind ? offY : 0
+        }
         x.target = base.cx + offX
         y.target = base.cy + offY
-        w.target = (base.w + target.padX * 2) * platterScale
-        h.target = (base.h + target.padY * 2) * platterScale
-        r.target = Math.min(target.radius + Math.min(target.padX, target.padY), Math.min(w.target, h.target) / 2)
-        opacity.target = 1
+        w.target = (base.w + target.padX * 2) * pressScale
+        h.target = (base.h + target.padY * 2) * pressScale
+        // A pressed glass orb swells (Glisse scales it up), and its corners swell with it,
+        // so scale ours the same. Size on screen ÷ size before transforms = its scale.
+        const swell = target.onGlassPill ? base.w / el.offsetWidth : 1
+        const radius = (target.radius + Math.min(target.padX, target.padY)) * swell
+        r.target = Math.min(radius, Math.min(w.target, h.target) / 2)
+        hiddenForGlow = pressed && glowsOnPress(el)
+        // Gone at once on the press, or a quick click would be over before it had faded out.
+        // It springs back in on release.
+        if (hiddenForGlow) snap(opacity, 0)
+        else opacity.target = 1
         // The visible area: where all the clipping ancestors' boxes overlap
         for (const clipEl of target.clipEls) {
           const box = clipEl.getBoundingClientRect()
@@ -812,9 +1003,13 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       cursor.dataset.mode = target.mode
       shownMode = target.mode
     }
-    if (shownPressed !== pressed) {
-      cursor.dataset.pressed = String(pressed)
-      shownPressed = pressed
+    // Not "pressed" while handing off to a Glisse lens: the pressed platter is a
+    // darker grey, which would flash just as it fades into the clear glass. Same when
+    // it's hidden for a button's HDR light, as it comes back on release.
+    const showPressed = pressed && !handingOff && !hiddenForGlow
+    if (shownPressed !== showPressed) {
+      cursor.dataset.pressed = String(showPressed)
+      shownPressed = showPressed
     }
     // Trim the platter to the visible area, so it never draws over whatever is
     // covering a half-scrolled-away element (e.g. the chat window's title bar).
@@ -844,6 +1039,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     }
 
     if (activeFx) renderFx(activeFx)
+    if (thumbFx) renderFx(thumbFx)
     for (const fx of releasingFx) renderFx(fx)
 
     if (glareFx && glareBase) {
@@ -872,9 +1068,15 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
 
     // 1. What's under the pointer? (only when the mouse moved / page scrolled)
     if (activeFx && !activeFx.el.isConnected) dirty = true // element was removed (route change)
-    if (dirty) {
+    // (If lookups have been slow, hold this one back for a few frames: `dirty`
+    // stays true so it still happens, just without starving the dot's movement.)
+    const lookupDue = lastLookupCost <= SLOW_LOOKUP_MS || now - lastLookupAt >= lastLookupCost * SLOW_LOOKUP_SPACING
+    if (dirty && lookupDue) {
       dirty = false
+      const started = performance.now()
       applyTarget(hasPointer ? resolveTarget(mouseX, mouseY) : HIDDEN_TARGET)
+      lastLookupCost = performance.now() - started
+      lastLookupAt = now
     }
 
     // 2. Set spring targets (layout reads)
@@ -891,7 +1093,9 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     stepSpring(h, SIZE_SPRING, dt)
     stepSpring(r, SIZE_SPRING, dt)
     stepSpring(opacity, FADE_SPRING, dt)
-    if (activeFx) stepFx(activeFx, dt)
+    const drift = target.thumbEl || target.onGlassPill ? POSITION_SPRING : PARALLAX_SPRING
+    if (activeFx) stepFx(activeFx, dt, drift)
+    if (thumbFx) stepFx(thumbFx, dt, drift)
     for (const fx of releasingFx) stepFx(fx, dt)
 
     // 4. Write styles (layout writes)
@@ -909,6 +1113,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     const allSettled =
       [x, y, w, h, r, opacity].every((s) => isSettled(s)) &&
       (!activeFx || fxSettled(activeFx)) &&
+      (!thumbFx || fxSettled(thumbFx)) &&
       releasingFx.length === 0
     if (allSettled && !dirty) {
       running = false
@@ -943,8 +1148,13 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     contrastTimer = window.setTimeout(checkContrast, wait)
   }
 
-  function checkContrast() {
+  async function checkContrast() {
     contrastTimer = 0
+    // One sample at a time: if the last one is still decoding, run again when it lands
+    if (contrastInFlight) {
+      contrastAgain = true
+      return
+    }
     // Still scrolling? Check once it settles instead (the dot keeps moving meanwhile)
     const sinceScroll = performance.now() - lastScrollAt
     if (sinceScroll < SCROLL_SETTLE_MS) {
@@ -952,7 +1162,20 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       return
     }
     lastContrastCheck = performance.now()
-    const { value, video } = hasPointer ? sampler.sampleAt(mouseX, mouseY) : { value: null, video: null }
+    contrastInFlight = true
+    let value: number | null = null
+    let video: HTMLVideoElement | null = null
+    try {
+      if (hasPointer) ({ value, video } = await sampler.sampleAt(mouseX, mouseY))
+    } finally {
+      contrastInFlight = false
+    }
+    if (contrastAgain) {
+      // The result is for where the pointer *was*: still use it (better than
+      // nothing), but check again straight away for where it is now
+      contrastAgain = false
+      scheduleContrastCheck(0)
+    }
     let next = bright
     if (value === null) next = false // unknown: keep the normal colour
     else if (!bright && value > BRIGHT_ON) next = true
@@ -984,10 +1207,14 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const onPointerDown = (e: PointerEvent) => {
     if (e.pointerType === "touch") return
     pressed = true
+    // e.target can be a text node's parent or an SVG, so check closest exists
+    const el = e.target instanceof Element ? e.target : null
+    pressedControl = el?.closest<HTMLElement>(GLASS_LENS_CONTROLS) ?? null
     markDirty()
   }
   const onPointerUp = () => {
     pressed = false
+    pressedControl = null
     markDirty()
   }
   // relatedTarget is null when the mouse leaves the browser window entirely.
@@ -1000,6 +1227,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const onBlur = () => {
     hasPointer = false
     pressed = false
+    pressedControl = null
     markDirty()
   }
 
@@ -1033,6 +1261,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       document.removeEventListener("mouseout", onMouseOut)
       document.removeEventListener("scroll", onScroll, { capture: true })
       if (activeFx) restoreFx(activeFx)
+      if (thumbFx) restoreFx(thumbFx)
       releasingFx.forEach(restoreFx)
       root.classList.remove("ipad-cursor-on", "ipad-cursor-native")
     },

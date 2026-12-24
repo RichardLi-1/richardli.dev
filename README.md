@@ -1,6 +1,6 @@
 # richardli.dev
 
-My personal portfolio website! [richardli.dev](https://www.richardli.dev/)
+HEY so you found the repo for my personal portfolio website! [richardli.dev](https://www.richardli.dev/)
 
 Design inspired by Toronto Subway signage, the Apple Camera app, and iOS tab bars.
 
@@ -64,7 +64,6 @@ hi-sg/
 │   │   └── hypo-maps/            # Hypothetical transit maps
 │   ├── chat/page.tsx             # Dedicated chatbot page
 │   ├── contact/page.tsx          # Contact form
-│   └── resume/page.tsx           # Resume page
 ├── components/
 │   ├── animated-header.tsx       # Main nav: XP mode + theme toggles
 │   ├── chat-box.tsx              # Chatbot UI with streaming + suggestions

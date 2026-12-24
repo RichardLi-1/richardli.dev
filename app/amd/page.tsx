@@ -1,15 +1,17 @@
 "use client"
+// Glisse liquid-glass button (experimental, see components/animated-header.tsx)
+import { Button } from "glisse"
 import { AnimatedPage } from "@/components/animated-page"
 import { StaggeredContent } from "@/components/staggered-content"
 import { AnimatedHeader } from "@/components/animated-header"
-import { X, ArrowUpRight, Lock } from "lucide-react"
-import { useState, useEffect } from "react"
+import { X, ArrowUpRight, Lock, Users } from "lucide-react"
+import { Fragment, useState, useEffect, useRef, type CSSProperties } from "react"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { RelatedProjects } from "@/components/related-projects"
 import { useIsPanel } from "@/hooks/use-is-panel"
 import { CaseStudyNav } from "@/components/case-study-nav"
 import { CollapsibleDetails, itemVariants } from "@/components/collapsible-details"
-import { motion } from "framer-motion"
+import { motion, useInView } from "framer-motion"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
 import { AmdAtmosphere } from "@/components/amd-atmosphere"
 import { CaseStudyImage } from "@/components/case-study-image"
@@ -19,9 +21,129 @@ import { CaseStudyImage } from "@/components/case-study-image"
 const CONFIDENTIAL_MAILTO =
   "mailto:r575li@uwaterloo.ca?subject=AMD%20Case%20Study&body=Hi%20Richard%2C%0A%0AI%27d%20like%20to%20hear%20more%20about%20your%20work%20at%20AMD.%0A%0A"
 
+// ── Takeaway icons ──
+// lucide doesn't have either of these shapes, so they're drawn by hand with the
+// same settings lucide uses (24×24 grid, 2px round strokes, currentColor) so they
+// match the Users icon beside them. Size and colour come from className/style.
+// 📖 Learn: SVG viewBox and paths — https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorial/Paths
+type IconProps = { className?: string; style?: CSSProperties }
+
+const ICON_SVG_PROPS = {
+  xmlns: "http://www.w3.org/2000/svg",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true, // decorative: the heading next to it already says what it means
+}
+
+/** A desktop tower with a monitor standing in front of it. */
+function PcWithMonitorIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      {/* Tower, at the back. Its left edge stops at y=8 and resumes at y=17 so it
+          disappears behind the monitor instead of showing through it. */}
+      <path d="M13 8V4a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2v-2" />
+      <path d="M16 5h3" /> {/* drive bay */}
+      <path d="M19 18h.01" /> {/* power light: a zero-length line with round caps draws a dot */}
+      {/* Monitor, in front */}
+      <rect x="2" y="8" width="14" height="9" rx="2" />
+      <path d="M9 17v4" /> {/* stand */}
+      <path d="M6 21h6" /> {/* base */}
+    </svg>
+  )
+}
+
+/** A circle with six small dots around it: pieces of context gathered around a model. */
+function ContextDotsIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      <circle cx="12" cy="12" r="3" />
+      {/* Six dots, 60° apart, 8.5 units from the centre (x = 12 ± 8.5·sin60°, y = 12 ± 8.5·cos60°).
+          r=1 with a 2px stroke fills in, so each one reads as a solid dot. */}
+      <circle cx="12" cy="3.5" r="1" />
+      <circle cx="19.36" cy="7.75" r="1" />
+      <circle cx="19.36" cy="16.25" r="1" />
+      <circle cx="12" cy="20.5" r="1" />
+      <circle cx="4.64" cy="16.25" r="1" />
+      <circle cx="4.64" cy="7.75" r="1" />
+    </svg>
+  )
+}
+
+// The next three are for the last three takeaways. lucide does have Scaling,
+// Megaphone and Brain icons, but these are drawn to match the two above and to
+// carry each takeaway's idea (the brain is missing a piece).
+
+/** A small box with an arrow growing out of it into a big box: start small, then scale up. */
+function ScaleUpIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      <rect x="3" y="14" width="7" height="7" rx="1" /> {/* the small start */}
+      {/* The big box. Its outline stops short at the bottom-left corner, where the small box sits. */}
+      <path d="M3 10V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+      <path d="M11 13l6-6" /> {/* arrow shaft */}
+      <path d="M12 7h5v5" /> {/* arrow head */}
+    </svg>
+  )
+}
+
+/** A megaphone: owning a project means doing its outreach too. */
+function MegaphoneIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      {/* Mouthpiece on the left, cone opening to the right */}
+      <path d="M3 10.5v3A1.5 1.5 0 0 0 4.5 15H6l8 4.5v-15L6 9H4.5A1.5 1.5 0 0 0 3 10.5z" />
+      <path d="M6 9v6" /> {/* where the mouthpiece meets the cone */}
+      <path d="M7.5 15.5 9 20" /> {/* handle */}
+      {/* Two sound waves: arcs whose ends sit straight above and below each other */}
+      <path d="M17.5 9.5a3.5 3.5 0 0 1 0 5" />
+      <path d="M20.5 7a7 7 0 0 1 0 10" />
+    </svg>
+  )
+}
+
+/** A brain whose top-right lobe has broken off and is drifting away: thinking handed off to AI. */
+function BrainDriftIcon({ className, style }: IconProps) {
+  return (
+    <svg {...ICON_SVG_PROPS} className={className} style={style}>
+      {/* Left half: a chain of small arcs, each one a bump of the brain's outline */}
+      <path d="M12 6a2.5 2.5 0 0 0-5 0a2.5 2.5 0 0 0-2.5 4.5a2.5 2.5 0 0 0 .5 5a3 3 0 0 0 7 2.5" />
+      {/* Right half: the mirror image (sweep flag 1 instead of 0), minus the top-right bump */}
+      <path d="M12 6a2.5 2.5 0 0 1 2.5-2.5" />
+      <path d="M19.5 10.5a2.5 2.5 0 0 1-.5 5a3 3 0 0 1-7 2.5" />
+      <path d="M12 6v12" /> {/* the line between the two halves */}
+      {/* The missing bump, as two pieces drifting off */}
+      <circle cx="18.5" cy="5.5" r="1" />
+      <circle cx="21.5" cy="2.5" r="0.5" />
+    </svg>
+  )
+}
+
+// The words that fall off the line when the "Avoiding AI brain offloading" takeaway is hovered
+// (.takeaway-fall-word in app/globals.css). Each one drops 70ms after the one
+// before it and tilts its own way, so they don't fall as one stiff block.
+const FALLING_WORDS = [
+  { word: "lose", tilt: "-9deg" },
+  { word: "track", tilt: "6deg" },
+  { word: "of", tilt: "-4deg" },
+  { word: "the", tilt: "11deg" },
+  { word: "project", tilt: "-7deg" },
+]
+
 export default function AMDPage() {
   usePageViewTracker()
   const isPanel = useIsPanel()
+
+  // Watches the "scoping small, then scaling up" takeaway. margin "0px 0px -50% 0px"
+  // pulls the bottom of the watched area up to the middle of the screen, so this turns
+  // true once the takeaway has scrolled up past the middle. once: true keeps it true afterwards.
+  // 📖 Learn: IntersectionObserver rootMargin: https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver/rootMargin
+  const scaleTakeawayRef = useRef<HTMLDivElement>(null)
+  const scaleWordsActive = useInView(scaleTakeawayRef, { once: true, margin: "0px 0px -50% 0px" })
+
   const [isMobile, setIsMobile] = useState(false)
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768)
@@ -38,7 +160,10 @@ export default function AMDPage() {
           { id: "amd-context-layer", label: "Context Layer" },
           { id: "amd-infra", label: "Infrastructure" },
           { id: "amd-triage", label: "Build Triage" },
-          { id: "amd-takeaways", label: "Takeaways" },
+          { id: "other", label: "Outside the Lab" },
+          // Last because the section is last on the page: the nav highlights the
+          // final section you've scrolled past, so this list has to follow page order
+          { id: "amd-key-takeaways", label: "Takeaways" },
         ]} />
       )}
       <div className="mx-auto">
@@ -46,15 +171,16 @@ export default function AMDPage() {
 
         <main className="max-w-3xl mx-auto py-6 px-[var(--page-gutter)] space-y-6 [&_p]:text-[var(--text-2)] [&_li]:text-[var(--text-2)]" style={{ paddingTop: isMobile ? "0px" : "40px" }}>
           <StaggeredContent delay={0}>
-            <div className={`relative mb-1 ${isPanel ? "pr-20" : ""}`}>
+            {/* pr-28 (112px) in panel mode leaves room for the two 40px Glisse panel buttons, their gap and the right-4 offset */}
+            <div className={`relative mb-1 ${isPanel ? "pr-28" : ""}`}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2 className="text-4xl font-bold mb-0">AMD</h2>
               </div>
               <p className="text-m" style={{ color: "var(--text-3)" }}>Work, 2026</p>
               {isPanel && (
-                <span className="right-4 top-0.5 absolute">
-                  <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")}><ArrowUpRight className="w-6 h-6" /></button>
-                  <button onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")}><X className="w-6 h-6" /></button>
+                <span className="right-4 top-0.5 absolute flex gap-1.5">
+                  <Button icon={<ArrowUpRight className="w-5 h-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page" />
+                  <Button icon={<X className="w-5 h-5" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "close" }, "*")} aria-label="Close panel" />
                 </span>
               )}
             </div>
@@ -93,7 +219,9 @@ export default function AMDPage() {
               className="squircle rounded-xl p-5"
               style={{ background: "var(--surface)", border: "1px solid var(--border-2)", borderRadius: 16 }}
             >
-              <div className="flex items-start gap-3">
+              {/* items-center, not a margin nudge: keeps the icon and text centred
+                  when the text wraps to two lines on narrow phones */}
+              <div className="flex items-center gap-3">
                 <span
                   className="flex shrink-0 items-center justify-center rounded-full"
                   style={{ width: 32, height: 32, background: "var(--surface-hover)", color: "var(--text-2)" }}
@@ -101,19 +229,9 @@ export default function AMDPage() {
                   <Lock className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="section-label mb-2">Confidential</p>
-                  <p className="mb-3">
+                  <p>
                     The details of this work are under NDA.
                   </p>
-                  <TrackedExternalLink
-                    projectId="amd"
-                    linkLabel="Email for details"
-                    location="confidential card"
-                    href={CONFIDENTIAL_MAILTO}
-                    className="inline-flex items-center justify-center squircle rounded-xl p-2 py-2.5 px-3.5 bg-zinc-800 text-zinc-200 dark:text-zinc-800 dark:bg-zinc-200 transition-transform duration-150 hover:scale-95 active:scale-90"
-                  >
-                    Email me for details
-                  </TrackedExternalLink>
                 </div>
               </div>
             </div>
@@ -158,7 +276,7 @@ export default function AMDPage() {
             <div className="py-8">
               <p className="section-label mb-2">The Mission</p>
               <p className="text-3xl leading-snug" style={{ color: "var(--text)" }}>
-                Give agents one fast, universal source of engineering data that's scattered across dozens of systems.
+                Standardize agent data retrieval with a fast, universal, self-evolving source of company data.
               </p>
             </div>
           </StaggeredContent>
@@ -224,9 +342,9 @@ export default function AMDPage() {
           </StaggeredContent>
           )}
 
+
           <StaggeredContent delay={400}>
             <div className="mb-8">
-              <h2 id="amd-takeaways" className="font-bold mt-8 mb-4 text-2xl">Takeaways, so far</h2>
               <p className="mb-4">
                 Context engineering is so much more than prompt engineering.
                 The biggest engineering challenge in giving agents context in an internal AI platform is managing data created by an organization pre-AI, never designed to be joined, where every team has a slightly different idea of how data should be stored. Quality of data in → quality of data out. It's not from inference layer.
@@ -242,20 +360,158 @@ export default function AMDPage() {
             </div>
           </StaggeredContent>
 
+          <StaggeredContent delay={400}>
+            <div className="mb-8">
+              <h2 id="other" className="font-bold mt-8 mb-4 text-2xl">Outside the Lab</h2>
+              <h3 className="font-semibold mt-4 mb-2 text-lg">Take Our Kids to Work Day</h3>
+              <p className="mb-4">
+                I was invited along with my co-intern to introduce and speak to 100 grade 9 students at AMD's Take Our Kids to Work Day. We gave two quick talks on AMD and our experiences.
+              </p>
+              <CaseStudyImage
+                src="/images/projects/amd/take-our-kids-to-work-day.webp"
+                alt="Richard speaking into a microphone to a row of seated grade 9 students at AMD, with another intern beside him and a Radeon wall behind them"
+                // width/height reserve the image's box before the file loads, so the text
+                // around it doesn't jump. CSS (w-full h-auto) still sets the real size.
+                // loading="lazy" only downloads it when it's about to scroll into view.
+                // 📖 Learn: Cumulative Layout Shift: https://web.dev/articles/cls
+                width={1600}
+                height={1020}
+                loading="lazy"
+                className="w-full h-auto squircle rounded-lg mb-4"
+                style={{ borderRadius: 16 }}
+              />
+              <p className="mb-4">
+                Take Our Kids to Work Day is a national program in Ontario, which I never got to participate in due to COVID. So this opportunity was super fulfilling.
+              </p>
+
+              <h3 className="font-semibold mt-4 mb-2 text-lg">Apple picking</h3>
+              {/* Portrait photos: side by side on desktop, stacked on phones where two columns would be tiny.
+                  📖 Learn: Tailwind responsive prefixes (sm:) — https://tailwindcss.com/docs/responsive-design */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                <CaseStudyImage
+                  src="/images/projects/amd/apple-picking-1.webp"
+                  alt="Group selfie at Applewood Farm, with two people balancing big pumpkins on their heads"
+                  width={1200}
+                  height={1600}
+                  loading="lazy"
+                  className="w-full h-auto squircle rounded-lg"
+                  style={{ borderRadius: 16 }}
+                />
+                <CaseStudyImage
+                  src="/images/projects/amd/apple-picking-2.webp"
+                  alt="The same group at Applewood Farm, laughing with the pumpkins still balanced on two heads"
+                  width={1200}
+                  height={1600}
+                  loading="lazy"
+                  className="w-full h-auto squircle rounded-lg"
+                  style={{ borderRadius: 16 }}
+                />
+              </div>
+            </div>
+          </StaggeredContent>
+
+
           <StaggeredContent delay={450}>
-            <CaseStudyImage
-              src="/images/projects/amd/team-lunch.webp"
-              alt="Lunch with team"
-              // width/height reserve the 4:3 space before the file loads, so the
-              // text above doesn't jump. CSS (w-full h-auto) still sets the real size.
-              // 📖 Learn: Cumulative Layout Shift — https://web.dev/articles/cls
-              width={1600}
-              height={1200}
-              // Bottom of the page, so only download it when it's about to scroll into view
-              loading="lazy"
-              className="w-full h-auto squircle rounded-lg"
-              style={{ borderRadius: 16 }}
-            />
+            <p className="mb-4">
+              AMD was one of the best organization communities I've been a part of, and I'll never forget my experience.
+            </p>
+          </StaggeredContent>
+
+          {/* Stacked rows (icon left, text right) instead of 3 columns: the page is only
+              max-w-3xl wide, so columns left ~230px each and the longer takeaways got squished.
+              📖 Learn: Flexbox — https://css-tricks.com/snippets/css/a-guide-to-flexbox/ */}
+          <StaggeredContent delay={500}>
+            <div className="mb-8">
+              <h2 id="amd-key-takeaways" className="font-bold mt-8 mb-8 text-2xl">Takeaways</h2>
+              {/* space-y-8 puts the same gap between each row without a margin on every item.
+                  On each icon, shrink-0 stops flexbox from squeezing it when the text beside it
+                  is long, and mt-0.5 nudges it down to line up with the title's first line. */}
+              <div className="space-y-8">
+                <div className="flex items-start gap-4">
+                  <PcWithMonitorIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">The best engineers are also tech nerds</h3>
+                    <p style={{ color: "var(--text-2)" }}>I used to believe that my childhood of binging Linus Tech Tips daily gave me no edge as I pursued software, or that I need to specialize my knowledge in strictly one area, but some of the best engineers I worked with were also gamers and PC building enthusiasts, who always had answers to my questions ranging from software design to Corsair power cables. I think this fundamentally changed the way I see software, away from a grind and more as an extension of my passion for tech, like it was as a kid!</p>
+                    {/* Portrait photo, so the frame is capped at max-w-sm (384px): at the column's full
+                        width a 3:4 image would be about 1000px tall and bury the other takeaways.
+                        .photo-frame (app/globals.css) draws the frame, mat, shadow and slight tilt.
+                        mt-6 instead of mt-4: the tilted top corner lifts a few px, so it needs a bit
+                        more room under the paragraph.
+                        📖 Learn: Tailwind max-width (max-w-sm), the <figure> element */}
+                    <figure className="photo-frame mt-6 max-w-sm">
+                      <CaseStudyImage
+                        src="/images/projects/amd/pc-build.webp"
+                        alt="A PC on an open test bench in the AMD lab: tower CPU cooler and RGB RAM on the motherboard, a Corsair RM850x power supply and its cables below, and a monitor showing the Windows desktop behind it"
+                        // Same setup as the other AMD photos: reserve the 3:4 box, load only near the viewport
+                        width={1200}
+                        height={1600}
+                        loading="lazy"
+                        // No squircle/rounded classes here: a print behind a mat has square corners
+                        className="w-full h-auto"
+                      />
+                    </figure>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <ContextDotsIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Context engineering and inference engineering are crucial</h3>
+                    <p style={{ color: "var(--text-2)" }}>As foundation models advance, the next step in agentic workflows is properly organized context. Hardware is another bottleneck; I got the chance to learn about the emerging field of low-latency inference engineering. Really interested in this now.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <Users className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Gaining people's trust</h3>
+                    <p style={{ color: "var(--text-2)" }}>Once you are knowledgeable enough, everything is a matter of fact. I think this is crucial for allowing people to trust your vision.</p>
+                  </div>
+                </div>
+                {/* is-scaled switches on the small/up size change (app/globals.css) */}
+                <div ref={scaleTakeawayRef} className={`flex items-start gap-4 ${scaleWordsActive ? "is-scaled" : ""}`}>
+                  <ScaleUpIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">
+                      The importance of scoping{" "}
+                      <span className="takeaway-scale-word takeaway-scale-word--small">small</span>, then scaling{" "}
+                      <span className="takeaway-scale-word takeaway-scale-word--up">up</span>
+                    </h3>
+                    <p style={{ color: "var(--text-2)" }}>In the beginning, the eventual requirements for Substrate were large; tackling it would be daunting. Scoping to 1 client first, then deciding the best way to scale, made it possible.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <MegaphoneIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Engineers are PMs too</h3>
+                    <p style={{ color: "var(--text-2)" }}>Owning a project means you do the outreach for it, you drive adoption for it, you know more about it than your mentor or your manager.</p>
+                  </div>
+                </div>
+                {/* takeaway-fall: hovering anywhere on this takeaway makes the words below fall (app/globals.css) */}
+                <div className="takeaway-fall flex items-start gap-4">
+                  <BrainDriftIcon className="w-6 h-6 shrink-0 mt-0.5" style={{ color: "var(--text)" }} />
+                  <div>
+                    <h3 className="font-bold mb-2">Avoiding AI brain offloading</h3>
+                    <p style={{ color: "var(--text-2)" }}>
+                      Offloading too much can cause you to{" "}
+                      {FALLING_WORDS.map(({ word, tilt }, i) => (
+                        <Fragment key={word}>
+                          {/* CSS custom properties in a style prop aren't in React's types,
+                              hence the "as CSSProperties" */}
+                          <span
+                            className="takeaway-fall-word"
+                            style={{ "--fall-delay": `${i * 70}ms`, "--fall-tilt": tilt } as CSSProperties}
+                          >
+                            {word}
+                          </span>
+                          {/* The space stays outside the span, so the line can still wrap between words */}
+                          {i < FALLING_WORDS.length - 1 ? " " : ""}
+                        </Fragment>
+                      ))}
+                      . Some tasks just need to be done manually, even when AI can easily automate them, like writing and defining what Substrate is for, so that I can properly define evals.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </StaggeredContent>
 
           {!isPanel && <RelatedProjects currentId="amd" />}
