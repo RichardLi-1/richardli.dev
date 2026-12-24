@@ -1,0 +1,113 @@
+// The case study editor's save, create, upload and image-list requests.
+// Local only: this file is a route only under `npm run edit` (see pageExtensions in
+// next.config.mjs), and every request is checked again below, as a second lock.
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { NextResponse, type NextRequest } from "next/server"
+import { ID_PATTERN, newCaseStudy, slugify } from "@/lib/case-study"
+import { hasHandBuiltPage, listCaseStudyIds, writeCaseStudy } from "@/lib/case-study-files"
+
+const PUBLIC = path.join(process.cwd(), "public")
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
+// Photos only. SVG files can contain scripts, which would run if someone opened the file
+// directly on the site, so an SVG has to be added to public/ by hand instead.
+const UPLOAD_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif|svg)$/i
+
+/**
+ * Null if the request may go ahead, else the response refusing it.
+ *  • only in the editor's dev server (never in a build, never under plain `npm run dev`)
+ *  • only addressed to this computer (`npm run edit` also listens on 127.0.0.1 only)
+ *  • changes only from the editor's own page: a website open in another tab can send
+ *    requests to localhost too, and the browser's Origin header tells the two apart
+ * 📖 Learn: CSRF (cross-site request forgery), the Origin and Sec-Fetch-Site headers
+ */
+function refuse(request: NextRequest, changesThings: boolean): NextResponse | null {
+  if (process.env.NODE_ENV !== "development" || process.env.CASE_STUDY_EDITOR !== "1") {
+    return new NextResponse("Not found", { status: 404 })
+  }
+  const url = new URL(request.url)
+  if (!LOCAL_HOSTS.has(url.hostname)) return new NextResponse("Local only", { status: 403 })
+  if (changesThings) {
+    const origin = request.headers.get("origin")
+    const site = request.headers.get("sec-fetch-site")
+    if (origin !== url.origin || (site !== null && site !== "same-origin")) {
+      return new NextResponse("Only the editor itself can make changes", { status: 403 })
+    }
+  }
+  return null
+}
+
+const error = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
+
+/** GET ?images: every image in public/, newest first, for the editor's picker. */
+export async function GET(request: NextRequest) {
+  const refused = refuse(request, false)
+  if (refused) return refused
+  const images: { src: string; modified: number }[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (images.length >= 3000) return
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (IMAGE_FILE.test(entry.name)) {
+        images.push({ src: "/" + path.relative(PUBLIC, full).split(path.sep).join("/"), modified: statSync(full).mtimeMs })
+      }
+    }
+  }
+  walk(path.join(PUBLIC, "images"))
+  images.sort((a, b) => b.modified - a.modified)
+  return NextResponse.json({ images: images.map((i) => i.src) })
+}
+
+/** A free file name in `dir`: "photo.jpg", else "photo-2.jpg", "photo-3.jpg"… */
+function freeName(dir: string, base: string, ext: string): string {
+  let name = `${base}.${ext}`
+  for (let n = 2; existsSync(path.join(dir, name)); n++) name = `${base}-${n}.${ext}`
+  return name
+}
+
+export async function POST(request: NextRequest) {
+  const refused = refuse(request, true)
+  if (refused) return refused
+
+  // Uploads come as a form with the file in it; everything else as JSON
+  if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+    const form = await request.formData()
+    const id = String(form.get("id") ?? "")
+    const file = form.get("file")
+    if (!ID_PATTERN.test(id)) return error("Unknown case study")
+    if (!(file instanceof File)) return error("No file")
+    const ext = UPLOAD_TYPES[file.type]
+    if (!ext) return error("Use a PNG, JPEG, WebP, GIF or AVIF image (SVGs have to be added by hand)")
+    if (file.size > MAX_UPLOAD_BYTES) return error("That image is over 15 MB")
+    const dir = path.join(PUBLIC, "images", "projects", id)
+    mkdirSync(dir, { recursive: true })
+    const name = freeName(dir, slugify(file.name.replace(/\.[^.]+$/, "")) || "image", ext)
+    writeFileSync(path.join(dir, name), Buffer.from(await file.arrayBuffer()))
+    return NextResponse.json({ src: `/images/projects/${id}/${name}` })
+  }
+
+  const body = await request.json().catch(() => null)
+  if (body?.action === "save") {
+    try {
+      return NextResponse.json({ study: writeCaseStudy(body.study) })
+    } catch (err) {
+      return error(err instanceof Error ? err.message : "Couldn't save")
+    }
+  }
+  if (body?.action === "create") {
+    const id = String(body.id ?? "")
+    const title = String(body.title ?? "").trim()
+    if (!ID_PATTERN.test(id)) return error("The address should be lowercase letters, numbers and dashes")
+    if (!title) return error("Give it a title")
+    if (listCaseStudyIds().includes(id)) return error(`There's already a case study called "${id}"`)
+    // A folder already in app/ (a page, /api, /edit…) owns that address
+    if (existsSync(path.join(process.cwd(), "app", id)) || hasHandBuiltPage(id)) {
+      return error(`/${id} is already a page on the site`)
+    }
+    return NextResponse.json({ study: writeCaseStudy(newCaseStudy(id, title)) })
+  }
+  return error("Unknown request")
+}
