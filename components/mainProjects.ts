@@ -21,6 +21,9 @@
 //                 Measured with the page scrolled to the top. If a page header
 //                 changes, a stale number only causes a small mid-air re-aim,
 //                 and the real position is then remembered on that device.
+/** A homepage sentence with the project's name inside it (the `caption` field above). */
+export type ProjectCaption = { before: string; name: string; after?: string }
+
 export const mainProjects = [
   {
     id: "amd",
@@ -28,7 +31,9 @@ export const mainProjects = [
     title: "AMD",
     year: "2026",
     description: "Building a universal data context layer for agents",
-    caption: { before: "Building a universal context layer at ", name: "AMD" },
+    // "as ProjectCaption" tells TypeScript the full shape, `after` included, since this
+    // untyped list would otherwise only know the parts written here
+    caption: { before: "Building a universal context layer at ", name: "AMD" } as ProjectCaption,
     // Generated 16:9 card from public/logos/AMD_BIG.D.png on the --card-bg tone.
     // Source capped at 1200px wide on purpose: Next never upscales past the
     // source, so capping it caps every srcset entry (same reasoning as safuture).
