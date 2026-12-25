@@ -95,11 +95,15 @@ function toPlain(markdown: string): string {
     .trim()
 }
 
-/** Waits until `el` stops moving (a smooth scroll has finished), up to 1.2s. */
+/**
+ * Waits until `el` stops moving (a smooth scroll has finished), up to 3s. The limit
+ * was 1.2s, but a long smooth scroll on a phone (7000px down /amd) took 1.5s, so
+ * the orb flew to where the heading was mid-scroll and pointed at empty space.
+ */
 async function waitForSettle(el: HTMLElement) {
   let last = el.getBoundingClientRect().top
   let still = 0
-  const until = performance.now() + 1200
+  const until = performance.now() + 3000
   while (still < 4 && performance.now() < until) {
     await new Promise(requestAnimationFrame)
     const top = el.getBoundingClientRect().top
@@ -243,6 +247,8 @@ export function AgentOrb() {
   // Cancels the reply that's on its way, when the visitor skips past it
   const request = useRef<AbortController | null>(null)
   const [failed, setFailed] = useState(false) // the last message never reached the server
+  // True while the orb flies home at the end of a tour: no bubble, just the orb
+  const [flyingHome, setFlyingHome] = useState(false)
   // Set while the orb is waiting for a tour stop's page to finish loading
   const awaitingArrival = useRef(false)
   const reducedMotion = useRef(false)
@@ -407,15 +413,19 @@ export function AgentOrb() {
    * if it caught it. Falls back to resting at the dock if there's no icon.
    */
   const returnToIcon = async (token: number) => {
-    const icon = Array.from(document.querySelectorAll<HTMLElement>('button[aria-label="Open chat"]')).find((el) => {
+    // The chat's home: the chat button in the desktop header, or on phones the nav
+    // pill's ⋯ menu, which has "Ask Richard" in it. (Phones used to fall back to the
+    // dock, so pressing Finish there only made the tour's buttons disappear.)
+    const homes = document.querySelectorAll<HTMLElement>('button[aria-label="Open chat"], [aria-label="Links and settings"]')
+    const icon = Array.from(homes).find((el) => {
       const rect = el.getBoundingClientRect()
-      return rect.width > 0 && rect.height > 0 // the visible one (desktop header or mobile pill)
+      return rect.width > 0 && rect.height > 0 // the one that's on screen
     })
     if (!icon) {
       setSpot(null)
       return
     }
-    newStep() // the bubble goes first, so just the orb flies home
+    setFlyingHome(true) // the bubble goes first, so just the orb flies home
     const rect = icon.getBoundingClientRect()
     await flyTo({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 })
     if (!alive(token)) return
@@ -428,6 +438,8 @@ export function AgentOrb() {
     if (!alive(token)) return
     setVisible(false)
     setSpot(null)
+    setFlyingHome(false)
+    newStep() // next time the orb appears, it starts with an empty bubble
   }
 
   // ── Tours ──
@@ -535,6 +547,7 @@ export function AgentOrb() {
   /** The visitor takes over: stop whatever the orb is doing, and any tour. */
   const interrupt = () => {
     runToken.current++
+    setFlyingHome(false)
     setTour(null)
     awaitingArrival.current = false
   }
@@ -625,7 +638,9 @@ export function AgentOrb() {
   const width = input ? clamp(inputWidth + 44, ORB_SIZE, Math.min(MAX_CAPSULE_WIDTH, window.innerWidth - 32)) : ORB_SIZE
   // Latest visible reply, shown in the bubble
   const reply = messages.slice(bubbleFrom).reverse().find((m) => m.role === "assistant" && !m.hidden)
-  const bubbleText = failed
+  const bubbleText = flyingHome
+    ? ""
+    : failed
     ? "That didn't go through. Try again?"
     : reply?.content
       ? toPlain(reply.content)
@@ -633,9 +648,14 @@ export function AgentOrb() {
         ? "…"
         : shownTour // between stops, so the tour's buttons don't vanish while a page loads
           ? `Next up: ${pageName(shownTour.stops[shownTour.index])}`
-          : ""
+          // Nothing to say (e.g. just after "End tour"): still show a bubble, because
+          // its × is the only way to close the orb. Without it the orb stayed on
+          // screen with no way to dismiss it.
+          : "Ask me anything"
   // Bubble above the orb, unless the orb is near the top; nudged sideways to stay on screen
-  const bubbleBelow = at.y < 200
+  // (Top 40%, not just the top 200px: on a phone the bubble is nearly as wide as
+  // the screen, so above the orb it covered the heading the orb was pointing at.)
+  const bubbleBelow = at.y < window.innerHeight * 0.4
   // Never wider than the screen minus a 16px margin each side (small phones)
   const bubbleWidth = Math.min(BUBBLE_WIDTH, window.innerWidth - 32)
   const bubbleShift = clamp(at.x - bubbleWidth / 2, 16, window.innerWidth - 16 - bubbleWidth) - (at.x - bubbleWidth / 2)
