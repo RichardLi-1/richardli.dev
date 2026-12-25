@@ -59,6 +59,25 @@ function setAt<T>(value: T, path: Path, next: unknown): T {
   return copy as T
 }
 
+/**
+ * A section added in the editor starts with a stand-in anchor (#new-section). When you finish
+ * typing its title, the anchor becomes the title's, so "Results" gives /page#results. It
+ * happens once, at the end (not per keystroke, when "R" alone would already have taken it).
+ * Sections with a real anchor keep it when renamed: links elsewhere may point at it
+ * (change those in Settings).
+ */
+function anchorFromTitle(study: CaseStudy, path: Path): CaseStudy {
+  const [where, index, field] = path
+  if (where !== "sections" || field !== "title" || typeof index !== "number") return study
+  const section = study.sections[index]
+  if (!/^new-section(-\d+)?$/.test(section.id)) return study
+  const base = slugify(section.title)
+  if (!base || base.startsWith("new-section")) return study
+  let id = base
+  for (let n = 2; study.sections.some((s, i) => i !== index && s.id === id); n++) id = `${base}-${n}`
+  return { ...study, sections: study.sections.map((s, i) => (i === index ? { ...s, id } : s)) }
+}
+
 /** Moves one item of a list to a new place. `to` is a position counted before the move. */
 function reorder<T>(list: T[], from: number, to: number): T[] {
   const copy = [...list]
@@ -123,7 +142,7 @@ async function api(body: unknown): Promise<Record<string, unknown> & { error?: s
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, autoStart, onAutoStarted }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, onDone, autoStart, onAutoStarted }: {
   value: string
   display: ReactNode
   placeholder: string
@@ -132,6 +151,7 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
   mono?: boolean
   onStart: () => void
   onChange: (value: string) => void
+  onDone?: () => void // editing finished (clicked away, Enter or Escape)
   autoStart?: boolean // open for typing straight away, with the text selected (a new section's title)
   onAutoStarted?: () => void
 }) {
@@ -173,7 +193,10 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, " "))}
-        onBlur={() => setEditing(false)}
+        onBlur={() => {
+          setEditing(false)
+          onDone?.()
+        }}
         onKeyDown={(e) => {
           if (e.key === "Escape" || (!multiline && e.key === "Enter")) {
             e.preventDefault()
@@ -493,6 +516,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   const [drop, setDrop] = useState<DropSpot | null>(null)
   const dragRef = useRef<DragItem | null>(null)
   const dropRef = useRef<DropSpot | null>(null)
+  const fileClaimed = useRef(false) // a drop spot took the files being dragged right now (see the window listeners)
   const [autoEdit, setAutoEdit] = useState<string | null>(null) // a text to open ready to type, e.g. "sections.3.title"
   const [uploading, setUploading] = useState("") // "Uploading photo.jpg…" while dropped files upload
   const history = useRef<CaseStudy[]>([]) // earlier versions, for undo
@@ -640,18 +664,20 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   // Files dragged in from Finder. Without this, letting go anywhere that isn't a drop spot
   // makes the browser open the file itself, leaving the editor. These listeners sit on the
   // window, and the ones passed `true` run in the capture phase: before anything on the
-  // page, so they see every file drag first. They mark it "can't drop here" (dropEffect
-  // "none"); a real drop spot below then switches it to "copy". The bubble-phase listener
-  // runs last, so if nothing switched it, the pointer isn't over a spot: hide the line.
+  // page, so they see every file drag first. They show a "can't drop here" cursor
+  // (dropEffect "none") and reset `fileClaimed`; a real drop spot below switches the cursor
+  // to "copy" and sets `fileClaimed`. The bubble-phase listener runs last, so if no spot
+  // claimed this drag, the pointer isn't over one: hide the line.
   // 📖 Learn: event capture vs bubbling, DataTransfer.dropEffect
   useEffect(() => {
     const onOverFirst = (e: DragEvent) => {
       if (!hasFiles(e.dataTransfer)) return
       e.preventDefault()
       e.dataTransfer!.dropEffect = "none"
+      fileClaimed.current = false
     }
     const onOverLast = (e: DragEvent) => {
-      if (hasFiles(e.dataTransfer) && e.dataTransfer!.dropEffect === "none") setSpot(null)
+      if (hasFiles(e.dataTransfer) && !fileClaimed.current) setSpot(null)
     }
     const onDropFirst = (e: DragEvent) => {
       if (!hasFiles(e.dataTransfer)) return
@@ -697,6 +723,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
       if (files) {
         // No stopPropagation for files: the window's last check above needs to see this
         e.dataTransfer.dropEffect = "copy"
+        fileClaimed.current = true
         // Over a picture, the picture takes the file and replaces itself: no line
         if ((e.target as HTMLElement).closest("[data-media-drop]")) return setSpot(null)
       } else {
@@ -745,6 +772,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           mono={last === "code"}
           onStart={remember}
           onChange={(v) => change((s) => setAt(s, path, isList ? v.split("\n") : v), false)}
+          onDone={() => change((s) => anchorFromTitle(s, path), false)}
           autoStart={path.join(".") === autoEdit}
           onAutoStarted={() => setAutoEdit(null)}
         />
