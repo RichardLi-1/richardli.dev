@@ -7,6 +7,14 @@ import { getMessages, setMessages, type ChatMessage } from "@/lib/chat-store"
 // The [Q: ...] follow-up question Claude appends to every reply
 export const Q_PATTERN = /\[Q:\s*(.+?)\][\s\n]*$/
 
+// A "(site record: you scrolled to …)" note copied into the reply text. The server
+// writes these notes into the history so the bot remembers what it did (see
+// describeActions in app/api/chat/route.ts); now and then the bot writes one itself
+// instead of calling a tool. Never show it. "(\)|$)" also catches a half-streamed one.
+// 📖 Learn: regex alternation and the $ anchor
+const SITE_RECORD_PATTERN = /\s*\(site record:[^)]*(\)|$)/g
+const withoutSiteRecords = (text: string) => text.replace(SITE_RECORD_PATTERN, "")
+
 export interface TurnResult {
   content: string // reply text, [Q: ...] removed
   followUp: string | null
@@ -100,12 +108,14 @@ export async function runChatTurn({
         }
       }
     }
-    update({ content })
+    update({ content: withoutSiteRecords(content) })
   }
 
-  const match = content.match(Q_PATTERN)
+  // Site records first: one written after the [Q: ...] would stop Q_PATTERN (anchored to the end) from matching
+  const visible = withoutSiteRecords(content)
+  const match = visible.match(Q_PATTERN)
   const followUp = match ? match[1].trim() : null
-  const cleanContent = content.replace(Q_PATTERN, "").trimEnd()
+  const cleanContent = visible.replace(Q_PATTERN, "").trimEnd()
   update({ content: cleanContent, ...(actions.length ? { actions } : {}) })
   return { content: cleanContent, followUp, actions }
 }

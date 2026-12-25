@@ -282,7 +282,7 @@ AGENT MODE (experimental): the visitor turned on "Let Richard drive", so you can
 - Tours ("show me around", "give me a tour"): say one line, then call start_tour with 3-5 pages in a good order. The site takes them to each stop and asks you to present it; when presenting a stop, never call open_page or start_tour.
 - Don't open the page they're already on. Prefer a link card when they only asked about something; act when they want to see or go.
 - Never mention tool names, ids, or this list.
-- Lines like "(site record: ...)" in earlier replies are added by the site to remember what you did. Never write them yourself.
+- A user turn may start with "(site record: ...)": the site noting what your tools did after your previous reply. Never write such lines yourself; to act, call a tool.
 
 PAGES YOU CAN OPEN:
 ${pages}
@@ -331,7 +331,7 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
   return null
 }
 
-/** How past actions appear in the history, so the model remembers what it did. */
+/** How past actions appear in the history (in the next user turn), so the model remembers what it did. */
 function describeActions(actions: AgentAction[]): string {
   const parts = actions.map((a) =>
     a.type === "open_page" ? `opened ${a.path}`
@@ -368,16 +368,23 @@ export async function POST(req: NextRequest) {
 
     // Strip any extra fields the client might have attached (e.g. `id`) before
     // sending to the API — Anthropic only accepts `role` and `content`.
-    // Past agent actions are folded into the text as a "(site record: ...)" line.
-    let apiMessages: { role: "user" | "assistant"; content: string }[] = messages.map(
-      ({ role, content, actions }: { role: "user" | "assistant"; content: string; actions?: AgentAction[] }) => ({
-        role,
-        content:
-          role === "assistant" && Array.isArray(actions) && actions.length
-            ? `${content}\n\n${describeActions(actions)}`.trim()
-            : content,
-      }),
-    )
+    // Past agent actions become a "(site record: ...)" line at the start of the
+    // NEXT user turn, not the end of the bot's own reply. When the line sat in the
+    // bot's replies, Haiku copied it as text into later replies ("(site record: you
+    // scrolled to architecture)") instead of calling the tool, so the visitor saw
+    // it and nothing moved: 3 of 10 tour stops in testing.
+    type IncomingMessage = { role: "user" | "assistant"; content: string; actions?: AgentAction[] }
+    let apiMessages: { role: "user" | "assistant"; content: string }[] = []
+    let record = "" // what the bot did after its last reply, waiting for the next user turn
+    for (const { role, content, actions } of messages as IncomingMessage[]) {
+      if (role === "assistant") {
+        apiMessages.push({ role, content })
+        record = Array.isArray(actions) && actions.length ? describeActions(actions) : ""
+      } else {
+        apiMessages.push({ role, content: record ? `${record}\n\n${content}` : content })
+        record = ""
+      }
+    }
     let context = ""
 
     if (greeting) {
