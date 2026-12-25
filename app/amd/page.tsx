@@ -221,8 +221,9 @@ export default function AMDPage() {
               Placed directly under the hero, before any detail, so it frames
               everything that follows rather than reading as a footnote. */}
           <StaggeredContent delay={200}>
+            {/* w-fit: as wide as its one sentence, not the whole column; py-3 keeps it short */}
             <div
-              className="squircle rounded-xl p-5"
+              className="squircle rounded-xl w-fit px-4 py-3"
               style={{ background: "var(--surface)", border: "1px solid var(--border-2)", borderRadius: 16 }}
             >
               {/* items-center, not a margin nudge: keeps the icon and text centred
@@ -230,7 +231,7 @@ export default function AMDPage() {
               <div className="flex items-center gap-3">
                 <span
                   className="flex shrink-0 items-center justify-center rounded-full"
-                  style={{ width: 32, height: 32, background: "var(--surface-hover)", color: "var(--text-2)" }}
+                  style={{ width: 28, height: 28, background: "var(--surface-hover)", color: "var(--text-2)" }}
                 >
                   <Lock className="w-4 h-4" />
                 </span>
