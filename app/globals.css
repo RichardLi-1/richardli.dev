@@ -543,13 +543,43 @@ html.dark {
   --hdr-fill-press: 0.104; /* while pressed: about 1.21x */
   --hdr-tab-hover: 0.054; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
   --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it. Not raised with the fills */
+  --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
 }
-.hdr-light { display: none; }
+.hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
   /* contents: the span draws no box itself, so both layers size to the glass around it.
      It still has to inherit the radius, to hand it on: the layers inherit from this span,
      not from the glass, and without it they came out as squares. */
   html[data-hdr="on"] .hdr-light { display: contents; border-radius: inherit; }
+
+  /* ── Diagram nodes (components/transit-planner-diagrams/diagram-kit.tsx) ──
+     The node the flow is on gets a coloured border; on an HDR screen it glows. The ring is the
+     border's colour with the bright image multiplied over it: teal × brighter-than-white gives
+     a brighter teal. Laying the light on normally would wash the teal out toward grey
+     (measured: multiply kept the hue, plain white at 25% turned it grey).
+     📖 Learn: mix-blend-mode multiply, mask-composite */
+  html[data-hdr="on"] .tpd-hdr-ring {
+    display: block;
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    background: var(--ring);
+    isolation: isolate; /* the multiply below blends with this ring only, not the diagram */
+    /* Two masks: the whole box, minus its content box. What's left is the padding: a ring
+       exactly as wide as the border. */
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+  }
+  html[data-hdr="on"] .tpd-hdr-ring[data-lit] { opacity: 1; }
+  html[data-hdr="on"] .tpd-hdr-ring-light {
+    position: absolute;
+    inset: 0;
+    background: url("/images/hdr/white-1000nits.avif"); /* repeated at its own size, never stretched (see below) */
+    mix-blend-mode: multiply;
+    opacity: var(--hdr-node);
+  }
   html[data-hdr="on"] .hdr-light::before,
   html[data-hdr="on"] .hdr-light::after,
   html[data-hdr="on"] .nav-segmented::before,

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 
 // Shared drawing kit for the Transit Planner diagrams (council-graph.tsx, architecture.tsx).
@@ -70,6 +70,7 @@ function declarations(tokens: typeof LIGHT): string {
 // Colour flows along an edge in TRAVEL_MS; the node it reaches lights up just before it arrives.
 export const TRAVEL_MS = 560
 const ARRIVAL_DELAY_MS = 420 // a node's border waits this long, so it lights as the colour lands
+const RING = 1.75 // a lit border's width, and so the HDR ring's
 const TRAIL_FADE_DELAY_MS = 900 // the drawn trail lingers, then fades
 
 // Keyframes for FlowOverlay. Paths there use pathLength="1", so dash lengths and offsets are
@@ -216,6 +217,8 @@ export function Pill({ id, cx, cy, textWidth, label, sub, subMono, icon, size = 
   const borderTransition = active
     ? `stroke 450ms ease-out ${ARRIVAL_DELAY_MS}ms, stroke-width 450ms ease-out ${ARRIVAL_DELAY_MS}ms`
     : "stroke 900ms ease-in-out, stroke-width 900ms ease-in-out"
+  // The HDR ring (below) lights and fades on the same timing as the border it sits on
+  const ringTransition = active ? `opacity 450ms ease-out ${ARRIVAL_DELAY_MS}ms` : "opacity 900ms ease-in-out"
 
   return (
     <g>
@@ -233,6 +236,29 @@ export function Pill({ id, cx, cy, textWidth, label, sub, subMono, icon, size = 
           transition: borderTransition,
         }}
       />
+      {/* HDR screens only: a glowing copy of the lit border, laid exactly over it. SVG's own
+          <image> loses HDR brightness, but HTML inside a <foreignObject> keeps it (measured in
+          Chrome), so the ring is an HTML box placed in the diagram's own coordinates and
+          scaled with it. Hidden unless the site's HDR checks pass: see "Diagram nodes" in the
+          HDR part of app/globals.css. 📖 Learn: SVG foreignObject */}
+      <foreignObject
+        x={left - RING / 2}
+        y={top - RING / 2}
+        width={width + RING}
+        height={height + RING}
+        aria-hidden
+        style={{ overflow: "visible", pointerEvents: "none" }}
+      >
+        <div
+          className="tpd-hdr-ring"
+          data-lit={active ? "" : undefined}
+          // --ring: the border's colour. The radius and padding put the ring on the border:
+          // an SVG stroke is centred on the edge, half outside it.
+          style={{ "--ring": accent, borderRadius: 12 + RING / 2, padding: RING, transition: ringTransition } as CSSProperties}
+        >
+          <div className="tpd-hdr-ring-light" />
+        </div>
+      </foreignObject>
       {iconElement}
       <text
         x={textX}
