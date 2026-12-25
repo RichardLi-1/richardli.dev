@@ -11,6 +11,7 @@ import { startAgentRun, EXPAND_CHAT_EVENT } from "@/components/agent-orb"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { runChatTurn } from "@/lib/chat-client"
 import { cn } from "@/lib/utils"
+import { optimizedImageProps } from "@/lib/optimized-image"
 // Each image's width/height, generated from public/images/projects by scripts/generate-image-placeholders.mjs
 // before every dev/build (same file CaseStudyImage uses)
 import placeholders from "@/lib/image-placeholders.json"
@@ -44,10 +45,18 @@ function OrbVisual() {
 
 // A card image with a skeleton: a shimmering box in the image's exact shape until it loads,
 // then the image fades in. Knowing the shape up front (IMAGE_SIZES) is what keeps the masonry
-// columns from jumping as images arrive. Images with no known size (outside public/images/projects,
-// or transparent ones the generator skips) get a 16:10 box that gives way to the real shape on load.
+// columns from jumping as images arrive. Images with no known size (outside public/images/projects)
+// get a 16:10 box that gives way to the real shape on load.
+// How wide a card is, for picking an image file: one column on phones and small tablets,
+// two from 832px wide, three from 1224px (the `columns: "360px 3"` gallery below).
+const CARD_SIZES = "(max-width: 831px) 100vw, (max-width: 1223px) 50vw, 33vw"
+
 function ExperimentImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const size = IMAGE_SIZES[src]
+  // A resized WebP copy from Next's image optimizer instead of the original (the Father
+  // Figure banner alone is a 3.3 MB PNG). The card's CSS sets its width, so this only
+  // changes which file downloads. lib/optimized-image.ts explains how.
+  const optimized = optimizedImageProps(src, size, CARD_SIZES)
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -76,7 +85,9 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
       )}
       <img
         ref={ref}
-        src={src}
+        src={optimized?.src ?? src}
+        srcSet={optimized?.srcSet}
+        sizes={optimized?.sizes}
         alt={alt}
         loading="lazy"
         onLoad={() => setLoaded(true)}
@@ -89,6 +100,45 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
         }}
       />
     </div>
+  )
+}
+
+// A card video that plays only while it's on screen. With autoPlay, the browser
+// downloaded the whole file (13 MB for the bike-share map) the moment the page
+// opened, competing with the images above it. preload="none" fetches nothing
+// until it comes within 200px of the screen; then it plays, and it pauses when it
+// leaves. The poster shows until the first frame, as before.
+// 📖 Learn: IntersectionObserver (rootMargin), <video preload>
+function ExperimentVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) video.play().catch(() => {}) // AbortError if it unmounts mid-play
+        else video.pause()
+      },
+      { rootMargin: "200px" },
+    )
+    observer.observe(video)
+    return () => observer.disconnect()
+  }, [src])
+
+  return (
+    // muted + playsInline are both required for playing from code on iOS Safari
+    <video
+      ref={ref}
+      src={src}
+      aria-label={label} // what screen readers announce (the card's title may be hidden)
+      poster={poster}
+      preload="none"
+      muted
+      loop
+      playsInline
+      style={{ display: "block", width: "100%", height: "auto" }}
+    />
   )
 }
 
@@ -316,17 +366,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
         {experiment.visual ? (
           experiment.visual
         ) : experiment.video ? (
-          // muted + playsInline are both required for autoplay on iOS Safari
-          <video
-            src={experiment.video}
-            aria-label={experiment.title}
-            poster={experiment.image}
-            autoPlay
-            muted
-            loop
-            playsInline
-            style={{ display: "block", width: "100%", height: "auto" }}
-          />
+          <ExperimentVideo src={experiment.video} poster={experiment.image} label={experiment.title} />
         ) : (
           // Each image keeps its natural aspect ratio, which creates the uneven column heights.
           // With an imageDark, both render and CSS hides one per theme (next-themes puts a "dark"

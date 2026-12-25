@@ -148,6 +148,17 @@ const NAV_LINKS: Array<{ value: string; label: string; href: string; mobileLabel
   { value: "transit", label: "Transit", href: "/transit/fanning" },
 ]
 
+// The nav value the last header on screen had selected, so the next page's
+// header can animate from it (see "The highlight fades out" in AnimatedHeader).
+// A variable at the top of a module lives as long as the browser tab: moving
+// between pages in the app keeps the same JavaScript running, so it survives
+// one header unmounting and the next one mounting.
+// undefined = no header has shown yet. On the first page load there's nothing
+// to animate from, and that also keeps the browser's first render identical to
+// the server's (the server never runs effects, so it always sees undefined).
+// 📖 Learn: module scope vs component state, hydration
+let lastShownNav: string | null | undefined = undefined
+
 // Shared by the desktop controls bubble (as icon links) and the mobile "…" menu (as rows).
 // `event` is the name trackEvent has always logged for each one.
 const SOCIAL_LINKS = [
@@ -422,6 +433,59 @@ export function AnimatedHeader({
   // (null) on pages outside them, such as a project page. Glisse hides the thumb then.
   const activeNav = NAV_LINKS.find((link) => isActiveLink(link.href))?.value ?? null
 
+  // ── The highlight fades out (and back in) between pages ──
+  // Each page renders its own header, so opening a case study from Home swaps in
+  // a new header with no tab selected, and the highlight used to vanish in one
+  // frame. Instead, a header that opens right after a tab page (or right before
+  // one) starts on the previous page's selection and switches a moment later,
+  // which gives Glisse a change to animate:
+  //   Home → case study: starts on "home", then null   → the highlight fades out
+  //   case study → Home: starts on null, then "home"   → it fades back in
+  // Tab to tab (Home → Experiments) starts on the new tab, as before: the old
+  // header has already slid its highlight there.
+  const [startNav] = useState<string | null>(() => {
+    const previous = lastShownNav
+    const isLeavingOrEntering = previous !== undefined && (previous === null) !== (activeNav === null)
+    return isLeavingOrEntering ? previous : activeNav
+  })
+  // What the segmented controls show (instead of activeNav directly)
+  const [shownNav, setShownNav] = useState<string | null>(startNav)
+  // True from mount until the fade has finished; see navStyle below
+  const [isSwitching, setIsSwitching] = useState(startNav !== activeNav)
+
+  useEffect(() => {
+    lastShownNav = activeNav
+    if (shownNav === activeNav) return
+    // Two animation frames: the first lets the browser paint the starting state,
+    // the second makes the change. Changing it straight away would land in the
+    // same frame as the first paint, leaving nothing to animate from.
+    // 📖 Learn: requestAnimationFrame
+    let secondFrame = 0
+    let doneTimer = 0
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        setShownNav(activeNav)
+        // A little longer than the 220ms fade in globals.css
+        doneTimer = window.setTimeout(() => setIsSwitching(false), 300)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(firstFrame)
+      cancelAnimationFrame(secondFrame)
+      clearTimeout(doneTimer)
+    }
+  }, [activeNav])
+
+  // While it switches, tell the CSS which tab the highlight sits on (0 = Home),
+  // so it shrinks around that tab and not around the first one (globals.css,
+  // "Nav highlight"). Left unset the rest of the time, so the thumb keeps
+  // Glisse's own transform-origin when you press and drag it.
+  // 📖 Learn: CSS custom properties set from inline styles
+  const switchingTab = shownNav ?? activeNav ?? startNav
+  const navStyle = isSwitching
+    ? ({ "--nav-thumb-index": Math.max(0, NAV_LINKS.findIndex((link) => link.value === switchingTab)) } as CSSProperties)
+    : undefined
+
   // Return nothing if inside the project split-pane iframe
   if (isPanel) return null
 
@@ -503,7 +567,8 @@ export function AnimatedHeader({
             size="lg"
             // mobileLabel where there is one ("Exp…" ↔ "Experiments"), else the usual label
             items={NAV_LINKS.map((link) => ({ value: link.value, href: link.href, label: link.mobileLabel ?? link.label }))}
-            value={activeNav}
+            value={shownNav}
+            style={navStyle}
             link={Link}
             // Glisse labels the control a radiogroup. These are links inside a <nav>,
             // so clear that role: props given here are applied after Glisse's own.
@@ -774,7 +839,8 @@ export function AnimatedHeader({
                 className="nav-segmented"
                 size="lg"
                 items={NAV_LINKS}
-                value={activeNav}
+                value={shownNav}
+                style={navStyle}
                 link={Link}
                 // Glisse labels the control a radiogroup. These are links inside a <nav>,
                 // so clear that role: props given here are applied after Glisse's own.
