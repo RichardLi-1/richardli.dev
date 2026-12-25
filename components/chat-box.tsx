@@ -631,7 +631,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
             fontFamily: "var(--font-ui)", letterSpacing: "0.02em",
             animation: "dropdownEnter 0.15s ease",
           }}>
-            Powered by <strong style={{ color: "var(--text-2)" }}>Claude, Voyage AI, and Supabase</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code> and RAG.
+            Powered by <strong style={{ color: "var(--text-2)" }}>Claude</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code>.
           </div>
         )}
       </div>
