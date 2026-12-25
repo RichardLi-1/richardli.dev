@@ -108,6 +108,9 @@ type Experiment = {
   video?: string       // optional .mp4 that autoplays (muted, looping) in place of the image
   visual?: ReactNode   // optional: a custom element shown instead of an image (e.g. <OrbVisual />)
   description?: string // one short line under the title
+  hideTitle?: boolean  // optional: no visible title; it's still read out by screen readers
+  credit?: string      // optional: small print in the media's corner, e.g. the attribution a
+                       // map's licence asks for wherever the map is shown
   link?: string        // optional: makes the whole card clickable and shows a ↗ arrow.
                        // "https://..." opens in a new tab; "/page" stays on the site
   onClick?: () => void // optional: runs on click instead of following a link, shows a ▶ icon
@@ -178,7 +181,10 @@ const EXPERIMENTS: Experiment[] = [
     title: "Every Bike Share Toronto ride on one day, mapped",
     image: "/images/projects/experiments/bike-share-rides.jpg", // poster: a busy moment ~40% in, since the first frame is nearly empty
     video: "/videos/bike-share-rides.mp4",
-    description: "45,305 rides on Thursday, August 13, 2026. Data: City of Toronto Open Data. Map © CARTO, © OpenStreetMap contributors.",
+    hideTitle: true,
+    // OpenStreetMap's and CARTO's terms, and the City's open data licence, all ask for credit
+    // wherever the map appears, so it stays, just smaller and on the video
+    credit: "Data: City of Toronto Open Data · Map © CARTO, © OpenStreetMap contributors",
     link: "https://x.com/transitfanner/status/2118788160641548581",
   },
 
@@ -301,13 +307,19 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
   const card = (
     <>
       {/* .squircle + overflow hidden rounds the media's corners to match the rest of the site */}
-      <div className="squircle" style={{ overflow: "hidden", background: "var(--card-bg)", border: "1px solid var(--border-2)" }}>
+      <div className="squircle" style={{ position: "relative", overflow: "hidden", background: "var(--card-bg)", border: "1px solid var(--border-2)" }}>
+        {experiment.credit && (
+          <span style={{ position: "absolute", right: 6, bottom: 6, zIndex: 1, maxWidth: "calc(100% - 12px)", padding: "2px 6px", borderRadius: 6, fontSize: 9, lineHeight: 1.4, color: "var(--text-3)", background: "var(--glass-bg)" }}>
+            {experiment.credit}
+          </span>
+        )}
         {experiment.visual ? (
           experiment.visual
         ) : experiment.video ? (
           // muted + playsInline are both required for autoplay on iOS Safari
           <video
             src={experiment.video}
+            aria-label={experiment.title}
             poster={experiment.image}
             autoPlay
             muted
@@ -332,10 +344,13 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "10px 2px 0" }}>
-        <span style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 14, color: "var(--text)" }}>{experiment.title}</span>
-        {/* ↗ = goes somewhere (link), ▶ = starts something (onClick); plain cards get neither */}
-        {experiment.link && <ArrowUpRight className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)" }} />}
-        {!experiment.link && experiment.onClick && <Play className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)" }} />}
+        {experiment.hideTitle
+          ? <span className="sr-only">{experiment.title}</span>
+          : <span style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 14, color: "var(--text)" }}>{experiment.title}</span>}
+        {/* ↗ = goes somewhere (link), ▶ = starts something (onClick); plain cards get neither.
+            marginLeft auto keeps the icon on the right even when the title is hidden. */}
+        {experiment.link && <ArrowUpRight className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)", marginLeft: "auto" }} />}
+        {!experiment.link && experiment.onClick && <Play className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)", marginLeft: "auto" }} />}
       </div>
       {experiment.description && (
         <p style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 13, lineHeight: 1.5, color: "var(--text-3)", margin: "4px 2px 0" }}>{experiment.description}</p>

@@ -47,12 +47,13 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
           height: 60,
         }}
       >
-        {/* Arrow circle */}
-        <span style={{
+        {/* Arrow circle. On HDR screens (light mode) its grey turns to light too, so the
+            whole button glows: .hdr-disc in globals.css swaps --disc-bg for the light. */}
+        <span className="hdr-disc" style={{
           width: 32,
           height: 32,
           borderRadius: "50%",
-          background: "var(--surface-hover)",
+          background: "var(--disc-bg, var(--surface-hover))",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -107,6 +108,7 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
             />
           )}
         </span>
+        <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
       </Button>
     </div>
   )

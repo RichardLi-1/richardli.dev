@@ -434,14 +434,53 @@ export default function PersonalWebsite() {
                       </div>
                       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
                         <p style={{ fontSize: 16, color: "var(--text)", lineHeight: 1.5, margin: 0 }}>
-                          <span style={{
-                            textDecoration: hoveredId === project.id ? "underline" : "none",
-                            textUnderlineOffset: 3,
-                          }}>
-                            {project.title}
-                          </span>
-                          {project.description && (
-                            <span style={{ fontSize: 14, color: "var(--text-3)" }}> — {project.description}</span>
+                          {project.caption ? (
+                            // A sentence with the project's name inside it ("Building … at AMD").
+                            // The name is bold, and .hdr-text makes it glow on HDR screens
+                            // (dark mode): data-text hands the CSS a copy of the word to light.
+                            // Hovering the card underlines the whole sentence as one line.
+                            // The name is an inline-block, so its glowing copy lines up exactly
+                            // (see .hdr-text in globals.css). An underline doesn't carry into an
+                            // inline-block, so the name draws the same underline itself: same
+                            // offset, thickness and colour as the rest.
+                            // 📖 Learn: inline vs inline-block, text-decoration propagation
+                            <span style={{
+                              color: "var(--text-3)",
+                              textDecoration: hoveredId === project.id ? "underline" : "none",
+                              textUnderlineOffset: 3,
+                              textDecorationThickness: 1,
+                              textDecorationColor: "var(--text-3)",
+                            }}>
+                              {project.caption.before}
+                              <strong
+                                className="hdr-text"
+                                data-text={project.caption.name}
+                                style={{
+                                  display: "inline-block",
+                                  fontWeight: 700,
+                                  color: "var(--text)",
+                                  textDecoration: hoveredId === project.id ? "underline" : "none",
+                                  textUnderlineOffset: 3,
+                                  textDecorationThickness: 1,
+                                  textDecorationColor: "var(--text-3)",
+                                }}
+                              >
+                                {project.caption.name}
+                              </strong>
+                              {project.caption.after}
+                            </span>
+                          ) : (
+                            <>
+                              <span style={{
+                                textDecoration: hoveredId === project.id ? "underline" : "none",
+                                textUnderlineOffset: 3,
+                              }}>
+                                {project.title}
+                              </span>
+                              {project.description && (
+                                <span style={{ fontSize: 14, color: "var(--text-3)" }}> — {project.description}</span>
+                              )}
+                            </>
                           )}
                         </p>
                         {/*<span style={{ fontSize: 12, color: "var(--text-4)", flexShrink: 0, fontFamily: "var(--font-ui)", letterSpacing: "0.03em" }}>
