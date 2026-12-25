@@ -546,7 +546,9 @@ html.dark {
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
   --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
+  --hdr-hover-glow: 0.1; /* the pointer's hover highlight, multiplied in: the page under it ends up just past white */
 }
+html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer glows; the dark background stays dark */ }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
   /* contents: the span draws no box itself, so both layers size to the glass around it.
@@ -575,6 +577,30 @@ html.dark {
     opacity: 0;
   }
   html[data-hdr="on"] .tpd-hdr-ring[data-lit] { opacity: 1; }
+
+  /* ── The pointer's hover highlight (components/ipad-cursor.tsx) ──
+     Hovering anything clickable puts a soft shape behind the pointer: grey on ordinary
+     screens. On an HDR screen it's light instead, multiplied into whatever is under it, so the
+     spot gets brighter in its own colours rather than tinted grey: light mode's cream goes
+     past white, and in dark mode the light text under it glows while the background stays
+     dark (measured: cream 61 to 67, text 58 to 67, black stays 0, with white at 64).
+     Three details:
+     - The blend has to be on the cursor itself. It's position: fixed, which seals it off as its
+       own group, so a glowing layer inside it could only blend with the cursor, not the page.
+     - Its strength is a mask, not opacity: the cursor's JS owns opacity for fading in and out.
+       A mask of uniformly part-transparent black keeps that share of the light.
+     - Buttons with their own HDR light still hide the highlight (glows() in the JS).
+     📖 Learn: mix-blend-mode, mask-image, stacking contexts */
+  html[data-hdr="on"] .ipad-cursor[data-mode="highlight"] {
+    background: url("/images/hdr/white-1000nits.avif");
+    mix-blend-mode: multiply;
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+  }
+  html[data-hdr="on"] .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+  }
 
   /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
      A copy of the word (from data-text) sits exactly on top of it, painted with the bright
