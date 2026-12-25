@@ -622,12 +622,16 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
      is near-white, so a little brighter-than-white light makes it glow; on light mode's dark
      text it would only turn the letters grey. Keep the opacity below 1: at exactly 1 Chrome
      drew nothing at all (measured).
+     The word must be an inline-block (page.tsx sets it): an inline box is only as tall as the
+     letters, while the copy is laid out with the full line height, so on a plain inline word
+     the copy sat a few pixels low and showed as a grey shadow.
      📖 Learn: background-clip: text, attr() in content */
   html[data-hdr="on"].dark .hdr-text { position: relative; }
   html[data-hdr="on"].dark .hdr-text::after {
     content: attr(data-text);
     position: absolute;
     inset: 0;
+    white-space: nowrap;
     background: url("/images/hdr/white-1000nits.avif");
     -webkit-background-clip: text;
     background-clip: text;
