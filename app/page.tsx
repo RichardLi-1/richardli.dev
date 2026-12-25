@@ -375,10 +375,11 @@ export default function PersonalWebsite() {
                                 title={project.title}
                                 contentAspect={(project as { windowFrame: { aspect: number } }).windowFrame.aspect}
                               >
+                                {/* object-bottom: any trimming comes off the top (see windowFrame in mainProjects.ts) */}
                                 <ProjectImageCycler
                                   images={[project.image, (project as any).image2, (project as any).image3]}
                                   alt={project.title}
-                                  className="w-full h-full object-cover"
+                                  className="w-full h-full object-cover object-bottom"
                                 />
                               </WindowFrame>
                             ) : (
