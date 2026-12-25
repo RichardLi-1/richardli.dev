@@ -126,7 +126,9 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       {/* Tells the iOS-style project launch animation when the new page has mounted */}
       <AppLaunchRouteWatcher />
       {/* Brighter-than-white light on the glass buttons, if this browser and screen pass every check */}
-      {extrasStage >= 2 && !isXPPage && <HdrGlow />}
+      {/* (Stage 1, with the cursor: the later stages wait for the mouse to pause, so the glow
+          wouldn't show while you were moving over the buttons) */}
+      {extrasStage >= 1 && !isXPPage && <HdrGlow />}
       {/* The chatbot's orb form when it acts on the site ("Let Richard drive").
           Here in the layout so it survives page changes, e.g. during a tour. */}
       {extrasStage >= 2 && !isXPPage && <AgentOrb />}
