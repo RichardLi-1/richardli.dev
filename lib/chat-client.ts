@@ -64,8 +64,12 @@ export async function runChatTurn({
     setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...patch } : m)))
 
   if (!response.ok || !response.body) {
-    const errText = await response.text().catch(() => "")
-    setMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: errText || "something went wrong" }])
+    // A 429 (rate limit) sends a plain-text line written to be shown to the visitor.
+    // Other errors (a 500 sends JSON like {"error":"..."}) get a friendly line
+    // instead: the raw JSON used to appear in the chat and the Drive bubble.
+    const errText = response.status === 429 ? await response.text().catch(() => "") : ""
+    const shown = errText || "something broke on my end. try again in a minute?"
+    setMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: shown }])
     return null
   }
 
