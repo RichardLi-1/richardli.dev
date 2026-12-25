@@ -11,6 +11,7 @@ import { startAgentRun, EXPAND_CHAT_EVENT } from "@/components/agent-orb"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { runChatTurn } from "@/lib/chat-client"
 import { cn } from "@/lib/utils"
+import { optimizedImageProps } from "@/lib/optimized-image"
 // Each image's width/height, generated from public/images/projects by scripts/generate-image-placeholders.mjs
 // before every dev/build (same file CaseStudyImage uses)
 import placeholders from "@/lib/image-placeholders.json"
@@ -44,10 +45,18 @@ function OrbVisual() {
 
 // A card image with a skeleton: a shimmering box in the image's exact shape until it loads,
 // then the image fades in. Knowing the shape up front (IMAGE_SIZES) is what keeps the masonry
-// columns from jumping as images arrive. Images with no known size (outside public/images/projects,
-// or transparent ones the generator skips) get a 16:10 box that gives way to the real shape on load.
+// columns from jumping as images arrive. Images with no known size (outside public/images/projects)
+// get a 16:10 box that gives way to the real shape on load.
+// How wide a card is, for picking an image file: one column on phones and small tablets,
+// two from 832px wide, three from 1224px (the `columns: "360px 3"` gallery below).
+const CARD_SIZES = "(max-width: 831px) 100vw, (max-width: 1223px) 50vw, 33vw"
+
 function ExperimentImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const size = IMAGE_SIZES[src]
+  // A resized WebP copy from Next's image optimizer instead of the original (the Father
+  // Figure banner alone is a 3.3 MB PNG). The card's CSS sets its width, so this only
+  // changes which file downloads. lib/optimized-image.ts explains how.
+  const optimized = optimizedImageProps(src, size, CARD_SIZES)
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -76,7 +85,9 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
       )}
       <img
         ref={ref}
-        src={src}
+        src={optimized?.src ?? src}
+        srcSet={optimized?.srcSet}
+        sizes={optimized?.sizes}
         alt={alt}
         loading="lazy"
         onLoad={() => setLoaded(true)}

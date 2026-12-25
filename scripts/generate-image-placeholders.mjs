@@ -2,9 +2,11 @@
 //
 // For every image under public/images/projects/ it records:
 //   w, h  → so <CaseStudyImage> can reserve the right-shaped box before the
-//           image has downloaded (otherwise it's 0px tall until then)
+//           image has downloaded (otherwise it's 0px tall until then), and so
+//           lib/optimized-image.ts can ask for a copy no wider than needed
 //   blur  → a tiny (16px wide) copy of the image wrapped in an SVG with a blur
-//           filter, as a data URL. Shown while the real image loads.
+//           filter, as a data URL. Shown while the real image loads. Opaque
+//           images only: transparent ones (logos) get w and h alone.
 //
 // Output: lib/image-placeholders.json (gitignored; regenerated before every
 // `npm run dev` and `npm run build` by the predev/prebuild scripts).
@@ -61,22 +63,30 @@ const files = (await listFiles(SOURCE_DIR)).filter((file) => IMAGE_EXTENSIONS.ha
 
 const placeholders = {}
 let skipped = 0
+let sizeOnly = 0 // transparent images: size recorded, no blur
 for (const file of files) {
   try {
     const image = sharp(file).rotate() // .rotate() with no angle = apply the photo's own orientation
     const { width, height } = await image.metadata()
-    // Images with see-through parts are logos/badges. A blurred logo just looks
-    // like a smudge, so those keep loading as normal. isOpaque checks the actual
-    // pixels: plenty of PNG screenshots have an alpha channel that's fully solid.
-    const { isOpaque } = await image.stats()
-    if (!width || !height || !isOpaque) {
+    if (!width || !height) {
       skipped++
+      continue
+    }
+    // Key = the path the page uses in src, e.g. "/images/projects/amd/pc-build.webp"
+    const src = "/" + path.relative(PUBLIC_DIR, file).split(path.sep).join("/")
+    // Images with see-through parts are logos/badges. A blurred logo just looks
+    // like a smudge, so those get no blur and keep loading as normal. They still
+    // get their size, which lib/optimized-image.ts needs to ask the image
+    // optimizer for a smaller copy. isOpaque checks the actual pixels: plenty of
+    // PNG screenshots have an alpha channel that's fully solid.
+    const { isOpaque } = await image.stats()
+    if (!isOpaque) {
+      placeholders[src] = { w: width, h: height }
+      sizeOnly++
       continue
     }
     const tinyHeight = Math.max(1, Math.round((TINY_WIDTH * height) / width))
     const tiny = await sharp(file).rotate().resize(TINY_WIDTH, tinyHeight, { fit: "fill" }).webp({ quality: 60 }).toBuffer()
-    // Key = the path the page uses in src, e.g. "/images/projects/amd/pc-build.webp"
-    const src = "/" + path.relative(PUBLIC_DIR, file).split(path.sep).join("/")
     placeholders[src] = { w: width, h: height, blur: blurSvg(tiny.toString("base64"), TINY_WIDTH, tinyHeight) }
   } catch (err) {
     // One unreadable file shouldn't fail the whole build
@@ -87,4 +97,4 @@ for (const file of files) {
 
 await writeFile(OUTPUT, JSON.stringify(placeholders))
 const bytes = Buffer.byteLength(JSON.stringify(placeholders))
-console.log(`[placeholders] ${Object.keys(placeholders).length} images → ${OUTPUT} (${(bytes / 1024).toFixed(1)} KB), ${skipped} skipped`)
+console.log(`[placeholders] ${Object.keys(placeholders).length} images (${sizeOnly} size only) → ${OUTPUT} (${(bytes / 1024).toFixed(1)} KB), ${skipped} skipped`)
