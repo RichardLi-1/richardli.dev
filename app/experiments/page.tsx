@@ -92,6 +92,45 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
   )
 }
 
+// A card video that plays only while it's on screen. With autoPlay, the browser
+// downloaded the whole file (13 MB for the bike-share map) the moment the page
+// opened, competing with the images above it. preload="none" fetches nothing
+// until it comes within 200px of the screen; then it plays, and it pauses when it
+// leaves. The poster shows until the first frame, as before.
+// 📖 Learn: IntersectionObserver (rootMargin), <video preload>
+function ExperimentVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) video.play().catch(() => {}) // AbortError if it unmounts mid-play
+        else video.pause()
+      },
+      { rootMargin: "200px" },
+    )
+    observer.observe(video)
+    return () => observer.disconnect()
+  }, [src])
+
+  return (
+    // muted + playsInline are both required for playing from code on iOS Safari
+    <video
+      ref={ref}
+      src={src}
+      aria-label={label} // what screen readers announce (the card's title may be hidden)
+      poster={poster}
+      preload="none"
+      muted
+      loop
+      playsInline
+      style={{ display: "block", width: "100%", height: "auto" }}
+    />
+  )
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // EDITABLE DATA — add / remove / reorder experiments here.
 // Images can be any aspect ratio: tall and wide ones are what make the
@@ -316,17 +355,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
         {experiment.visual ? (
           experiment.visual
         ) : experiment.video ? (
-          // muted + playsInline are both required for autoplay on iOS Safari
-          <video
-            src={experiment.video}
-            aria-label={experiment.title}
-            poster={experiment.image}
-            autoPlay
-            muted
-            loop
-            playsInline
-            style={{ display: "block", width: "100%", height: "auto" }}
-          />
+          <ExperimentVideo src={experiment.video} poster={experiment.image} label={experiment.title} />
         ) : (
           // Each image keeps its natural aspect ratio, which creates the uneven column heights.
           // With an imageDark, both render and CSS hides one per theme (next-themes puts a "dark"
