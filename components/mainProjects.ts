@@ -10,6 +10,9 @@
 //   externalOnly — card click goes to externalLink (no on-site case study page)
 //   githubLink  — if present, a GitHub icon button appears on hover, left of "Try it out"
 //   hidden      — excludes the project from all grids
+//   thumb       — optional small still (96x96) for places that show the project tiny, like
+//                 the "next case study" button. Required when `image` is a video: a 48px
+//                 thumbnail must never download a whole video (it was 19 MB on /amd).
 //   caption     — optional homepage line that replaces "Title — description" with a
 //                 sentence naming the project inside it: { before, name, after? }.
 //                 `name` is drawn bold (and glows on HDR screens in dark mode).
@@ -51,6 +54,7 @@ export const mainProjects = [
     year: "2026",
     description: "Transit planning agents and transit modelling",
     image: "/videos/transitplanfinal.mov",
+    thumb: "/images/projects/transitplanner/thumb.webp", // a frame from the video, 3 KB
     logo: "",
     tags: ["iOS", "Swift", "Game Development"],
     colors: "#ffffff",
@@ -147,6 +151,7 @@ export const mainProjects = [
     year: "2025",
     description: "Eye Tester App",
     image: "/videos/4sight.mp4",
+    thumb: "/images/projects/4sight/thumb.webp", // a frame from the video, 2 KB
     logo: "/images/projects/4sight/logo.png",
     tags: ["iOS", "Swift", "App Development"],
     colors: "",
