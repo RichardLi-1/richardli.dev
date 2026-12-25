@@ -483,10 +483,14 @@ export function AgentOrb() {
     if (!current || !alive(token)) return
     const isLast = current.index === current.stops.length - 1
     setSpot(null)
+    // "Under 35 words": longer replies overflowed the bubble on phones. "Only say
+    // you'll show something if you call the tool": Haiku sometimes wrote "let me
+    // show you X" and then did nothing.
     const result = await turn(
       `(site: tour stop ${current.index + 1} of ${current.stops.length}; the visitor is now on ${window.location.pathname}. ` +
-        `Present this page: a line or two, and point_at or scroll_to one highlight. Don't open other pages.` +
-        (isLast ? " This is the last stop: wrap up the tour in the same reply.)" : ")"),
+        `Present this page in one or two short sentences (under 35 words), then point_at or scroll_to its best highlight. ` +
+        `Only say you'll show something if you call the tool for it in this reply. Don't open other pages.` +
+        (isLast ? " This is the last stop: end with one short sentence wrapping up the tour.)" : ")"),
       true,
     )
     if (!alive(token) || tour.current !== current) return
@@ -496,6 +500,13 @@ export function AgentOrb() {
     }
     const repliedAt = performance.now()
     if (result.actions.length) await runActions(result.actions, token, true)
+    // The last stop stays up until the visitor presses Finish (or ends the tour).
+    // It used to close itself after the reading time, so the wrap-up, often the
+    // longest text of the tour, vanished while people were still reading it.
+    if (isLast) {
+      if (alive(token)) setSpot(null) // back to the dock, with the bubble and its Finish button
+      return
+    }
     // Pointing at things uses up some of the reading time; wait out the rest
     const left = readingTime(result.content) - (performance.now() - repliedAt)
     await sleep(Math.max(left, BETWEEN_STOPS_MS))
@@ -505,7 +516,13 @@ export function AgentOrb() {
 
   // A tour stop's page has loaded: give it a moment to render, then present it
   useEffect(() => {
-    if (!awaitingArrival.current) return
+    if (!awaitingArrival.current) {
+      // The page changed, but not because the orb opened it: the visitor clicked a
+      // link mid-tour. They've taken over, so end the tour. (It used to carry on and,
+      // a few seconds later, take them away from the page they had chosen.)
+      if (tour.current && pathname !== tour.current.stops[tour.current.index]) endTour()
+      return
+    }
     // Skipping quickly can land on the page we skipped first: keep waiting for the right one
     if (tour.current && tour.current.stops[tour.current.index] !== pathname) return
     awaitingArrival.current = false
