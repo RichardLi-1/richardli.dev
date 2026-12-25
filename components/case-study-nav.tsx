@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 export interface NavSection {
   id: string
@@ -9,6 +9,7 @@ export interface NavSection {
 
 interface CaseStudyNavProps {
   sections: NavSection[]
+  footer?: ReactNode // shown under the list (the editor's "Add section")
 }
 
 // Line widths and label offsets per depth level (0, 1, 2)
@@ -30,7 +31,7 @@ function collectAllIds(sections: NavSection[]): string[] {
   return sections.flatMap(s => [s.id, ...collectAllIds(s.children ?? [])])
 }
 
-export function CaseStudyNav({ sections }: CaseStudyNavProps) {
+export function CaseStudyNav({ sections, footer }: CaseStudyNavProps) {
   const [activeId, setActiveId]   = useState<string>(sections[0]?.id ?? "")
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   // "before" → "open" (all labels showing) → "closing" → "done" (normal nav)
@@ -50,7 +51,9 @@ export function CaseStudyNav({ sections }: CaseStudyNavProps) {
       setTimeout(() => setIntro("done"), INTRO_START_MS + openFor + closeFor),
     ]
     return () => timers.forEach(clearTimeout)
-  }, [sections])
+    // Once, when the page opens: in the editor the sections change as you type, and the
+    // intro shouldn't replay on every keystroke
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const allIds = collectAllIds(sections)
@@ -202,6 +205,7 @@ export function CaseStudyNav({ sections }: CaseStudyNavProps) {
   return (
     <div className="fixed left-4 top-52 z-50 hidden md:flex flex-col">
       {renderSections(sections)}
+      {footer && <div className="mt-4">{footer}</div>}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import path from "node:path"
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js"
 import { fileURLToPath } from "node:url"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -69,4 +70,17 @@ const nextConfig = {
   skipTrailingSlashRedirect: true,
 }
 
-export default nextConfig
+// The case study editor (app/edit, app/api/edit) is for Richard's own computer only.
+// Its files end in .local.tsx / .local.ts, and Next only treats those as pages when the
+// dev server was started with `npm run edit`. Every other time, including `npm run dev`
+// and every build for the live site, they're ordinary unused files: no page, no route,
+// nothing in the build. 📖 Learn: Next.js pageExtensions, and config as a function of the phase
+const PAGE_EXTENSIONS = ["tsx", "ts", "jsx", "js"]
+
+export default function config(phase) {
+  const editor = phase === PHASE_DEVELOPMENT_SERVER && process.env.CASE_STUDY_EDITOR === "1"
+  return {
+    ...nextConfig,
+    pageExtensions: editor ? ["local.tsx", "local.ts", ...PAGE_EXTENSIONS] : PAGE_EXTENSIONS,
+  }
+}
