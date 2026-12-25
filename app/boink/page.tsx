@@ -237,7 +237,7 @@ export default function BoinkProjectPage() {
 
                 <h2 id="bk-design" className="text-2xl font-bold mb-4">Design and Gameplay</h2>
                 <video
-                  src="/videos/boink-gameplay.MOV"
+                  src="/videos/boink-gameplay.mp4"
                   poster="/images/thumbnails/boink-gameplay.jpg"
                   aria-label="Bo!nk gameplay footage"
                   autoPlay

@@ -55,7 +55,7 @@ export const mainProjects = [
     title: "Transit Planner",
     year: "2026",
     description: "Transit planning agents and transit modelling",
-    image: "/videos/transitplanfinal.mov",
+    image: "/videos/transitplanfinal.mp4",
     thumb: "/images/projects/transitplanner/thumb.webp", // a frame from the video, 3 KB
     // Homepage card: show the video as an app window on a gradient
     // (components/window-frame.tsx). aspect = the video's width / height.
