@@ -357,8 +357,8 @@ export default function AMDPage() {
             <div className="mb-8">
               <h2 id="substrate" className="font-bold mb-3 text-2xl">Substrate: data layer for every agent</h2>
               <p className="mb-4">
-                When I joined, Substrate was a README: an idea for a shared data layer, with no code behind
-                it. Our team is building AI agents that run the software lifecycle, from choosing which tests
+                When I joined, Substrate was a README: an idea for a shared data layer. Our team is
+                building AI agents that run the software lifecycle, from choosing which tests
                 to run to reporting on results. Every one of them needs the same company data. I owned
                 Substrate&apos;s design, research and development, evaluations, adoption, and more.
               </p>
