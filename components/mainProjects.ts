@@ -17,6 +17,8 @@
 //                 sentence naming the project inside it: { before, name, after? }.
 //                 `name` is drawn bold (and glows on HDR screens in dark mode).
 //                 `description` stays: the projects page and others still use it.
+//   windowFrame — homepage card shows the media inside an app window on a
+//                 gradient (components/window-frame.tsx); aspect = media width / height
 //   banner      — where the banner sits on the project's own page, so the
 //                 iOS-style launch animation (components/app-launch.tsx) can fly
 //                 the card straight there: aspect = width / height, top = px
@@ -53,8 +55,14 @@ export const mainProjects = [
     title: "Transit Planner",
     year: "2026",
     description: "Transit planning agents and transit modelling",
-    image: "/videos/transitplanfinal.mov",
+    image: "/videos/transitplanfinal.mp4",
     thumb: "/images/projects/transitplanner/thumb.webp", // a frame from the video, 3 KB
+    // Homepage card: show the video as an app window on a gradient
+    // (components/window-frame.tsx). The video is 960x594, but around 7 to 9s in its top
+    // 15 rows go black (from the screen recording), which showed as a black strip under the
+    // title bar. So the window is 16 rows shorter (578) and the video sits at the bottom
+    // (object-bottom in app/page.tsx): only those top rows are trimmed.
+    windowFrame: { aspect: 960 / 578 },
     logo: "",
     tags: ["iOS", "Swift", "Game Development"],
     colors: "#ffffff",
