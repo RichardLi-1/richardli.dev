@@ -578,6 +578,20 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
   }
   html[data-hdr="on"] .tpd-hdr-ring[data-lit] { opacity: 1; }
 
+  /* ── A grey disc inside a glowing button (.hdr-disc, e.g. "next case study"'s arrow) ──
+     Light mode: the disc's grey would sit like a hole in the button's light, so it becomes the
+     light too, at the hover strength (a touch brighter than the button around it). */
+  html[data-hdr="on"]:not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
+  html[data-hdr="on"]:not(.dark) .hdr-disc::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/images/hdr/white-1000nits.avif");
+    opacity: var(--hdr-fill-hover);
+    pointer-events: none;
+  }
+
   /* ── The pointer's hover highlight (components/ipad-cursor.tsx) ──
      Hovering anything clickable puts a soft shape behind the pointer: grey on ordinary
      screens. On an HDR screen it's light instead, multiplied into whatever is under it, so the
