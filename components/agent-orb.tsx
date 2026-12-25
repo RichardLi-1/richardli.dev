@@ -15,7 +15,8 @@
  * hidden "site" message, sent with the new page's contents). Once the bot has
  * pointed things out, the orb gives you time to read and moves on. The bubble shows
  * which stop you're on, with buttons to skip ahead or end the tour. Typing anything,
- * Escape, or the × ends it too.
+ * Escape, the ×, or opening another page yourself ends it too. The last stop stays
+ * up until you press Finish.
  * (The bot used to open each next page itself, but Haiku often forgot, which
  * stalled tours after one stop.)
  *
@@ -644,20 +645,20 @@ export function AgentOrb() {
   const width = input ? clamp(inputWidth + 44, ORB_SIZE, Math.min(MAX_CAPSULE_WIDTH, window.innerWidth - 32)) : ORB_SIZE
   // Latest visible reply, shown in the bubble
   const reply = messages.slice(bubbleFrom).reverse().find((m) => m.role === "assistant" && !m.hidden)
-  const bubbleText = flyingHome
-    ? ""
-    : failed
-    ? "That didn't go through. Try again?"
-    : reply?.content
-      ? toPlain(reply.content)
-      : thinking
-        ? "…"
-        : shownTour // between stops, so the tour's buttons don't vanish while a page loads
-          ? `Next up: ${pageName(shownTour.stops[shownTour.index])}`
-          // Nothing to say (e.g. just after "End tour"): still show a bubble, because
-          // its × is the only way to close the orb. Without it the orb stayed on
-          // screen with no way to dismiss it.
-          : "Ask me anything"
+  // What the bubble says, in order of priority. An empty string hides the bubble.
+  const getBubbleText = (): string => {
+    if (flyingHome) return "" // just the orb flies home
+    if (failed) return "That didn't go through. Try again?"
+    if (reply?.content) return toPlain(reply.content)
+    if (thinking) return "…"
+    // Between stops, so the tour's buttons don't vanish while a page loads
+    if (shownTour) return `Next up: ${pageName(shownTour.stops[shownTour.index])}`
+    // Nothing to say (e.g. just after "End tour"): still show a bubble, because its
+    // × is the only way to close the orb. Without it the orb stayed on screen with
+    // no way to dismiss it.
+    return "Ask me anything"
+  }
+  const bubbleText = getBubbleText()
   // Bubble above the orb, unless the orb is near the top; nudged sideways to stay on screen
   // (Top 40%, not just the top 200px: on a phone the bubble is nearly as wide as
   // the screen, so above the orb it covered the heading the orb was pointing at.)
