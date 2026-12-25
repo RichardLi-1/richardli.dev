@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server"
 import { scoreVisit } from "@/lib/human-score"
+import { sendAlert } from "@/lib/alert"
 
 // POST /api/track
 // Body: { event: string, meta?: Record<string, string> }
@@ -69,15 +70,48 @@ export async function POST(req: NextRequest) {
 
   const message = [`🔔 ${event}`, metaLines].filter(Boolean).join("\n")
 
+  // A chat exchange (from components/chat-box.tsx) goes as an embed: a reply can be longer
+  // than the 2000 characters plain `content` allows, while an embed's description holds 4096.
+  // (Embed *fields* hold only 1024, so the conversation goes in the description.)
+  // 📖 Learn: Discord embed limits
+  let body: unknown = { content: message }
+  if (event === "chatbot") {
+    const user = String((meta as Record<string, unknown>).user ?? "").slice(0, 1000)
+    const assistant = String((meta as Record<string, unknown>).assistant ?? "").slice(0, 2900)
+    const where = [city, region, country].filter(Boolean).join(", ")
+    body = {
+      embeds: [
+        {
+          title: "🤖 Chatbot Activity",
+          color: 0x5865f2,
+          description: `**📝 User**\n${user}\n\n**💬 Assistant**\n${assistant}`,
+          footer: { text: where ? `📍 ${where}` : "📍 location unknown" },
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    }
+  }
+
   try {
-    await fetch(webhookUrl, {
+    const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: message }),
+      body: JSON.stringify(body),
     })
+    // fetch only throws when the network fails. A deleted webhook (404) or a message Discord
+    // refuses (400) comes back as an ordinary answer, so it has to be checked here, or the
+    // logging stops without anyone knowing (as happened to the old chat webhook).
+    if (!res.ok) {
+      await sendAlert(
+        "Visitor tracking can't post to Discord",
+        `DISCORD_WEBHOOK_URL answered ${res.status} for a "${event}" event.\n${(await res.text()).slice(0, 500)}\n\n` +
+          `If it's 404, the webhook was deleted: make a new one in Discord and update DISCORD_WEBHOOK_URL in Vercel.`,
+      )
+    }
   } catch (err) {
-    // Log but don't surface the error to the client — tracking is best-effort
+    // The client isn't told (tracking is best-effort), but Richard is
     console.error("Failed to forward event to Discord:", err)
+    await sendAlert("Visitor tracking can't reach Discord", String(err))
   }
 
   // 204 No Content — the client doesn't need a response body
