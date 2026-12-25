@@ -760,7 +760,9 @@ export function AnimatedHeader({
                 padding: "8px 12px",
                 borderRadius: "20px",
               }}>
-                <span className="nav-logo">Richard Li</span>
+                {/* hdr-text + data-glow="hover": on HDR screens in dark mode the name lights up
+                    while hovered, instead of fading (globals.css, "Glowing words") */}
+                <span className="nav-logo hdr-text" data-text="Richard Li" data-glow="hover">Richard Li</span>
               </Link>
               <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
             </Glass>
