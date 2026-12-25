@@ -546,7 +546,7 @@ html.dark {
   --hdr-rim: 0.6; /* the rim while pressed (was 0.75); hovering is 60% of it */
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
-  --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
+  --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
   --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
 }
