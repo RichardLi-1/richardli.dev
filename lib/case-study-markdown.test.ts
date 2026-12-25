@@ -122,3 +122,44 @@ const a = 1
     expect(withoutIds(parseCaseStudy("demo", toMarkdown(study)))).toEqual(withoutIds(study))
   })
 })
+
+describe("numbered lists", () => {
+  const md = `---
+title: Numbers
+---
+
+## Steps
+
+1. First
+2. **Second**, in bold
+7. Any number works when reading
+
+- A bullet right after
+
+\\3. Only looks like a numbered item
+`
+  const study = parseCaseStudy("numbers", md)
+  const blocks = study.sections[0].blocks
+
+  it("reads 1. lines as one numbered list, separate from bullets", () => {
+    expect(blocks[0]).toMatchObject({ type: "list", ordered: true, items: ["First", "**Second**, in bold", "Any number works when reading"] })
+    expect(blocks[1]).toMatchObject({ type: "list", items: ["A bullet right after"] })
+    expect(blocks[1]).not.toHaveProperty("ordered")
+  })
+
+  it("keeps a paragraph that starts with a number and a dot as text", () => {
+    expect(blocks[2]).toMatchObject({ type: "paragraph", text: "3. Only looks like a numbered item" })
+  })
+
+  it("writes the items back counting 1, 2, 3 and survives the safety checks", () => {
+    const written = toMarkdown(study)
+    expect(written).toContain("1. First\n2. **Second**, in bold\n3. Any number works when reading")
+    expect(written).toContain("\\3. Only looks like a numbered item")
+    expect(() => checkCaseStudy(study)).not.toThrow()
+    expect(checkCaseStudy(JSON.parse(JSON.stringify(study))).sections[0].blocks[0]).toMatchObject({ ordered: true })
+  })
+
+  it("survives a round trip", () => {
+    expect(withoutIds(parseCaseStudy("numbers", toMarkdown(study)))).toEqual(withoutIds(study))
+  })
+})

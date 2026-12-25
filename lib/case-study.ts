@@ -17,7 +17,7 @@ export type Block =
   | { id: string; type: "video"; video: Video; caption?: string }
   | { id: string; type: "embed"; src: string; title: string } // a YouTube or Vimeo player
   | { id: string; type: "code"; language: string; code: string }
-  | { id: string; type: "list"; items: Inline[] }
+  | { id: string; type: "list"; items: Inline[]; ordered?: boolean } // ordered: numbered 1, 2, 3 instead of bullets
   | { id: string; type: "quote"; text: string; by?: string }
   | { id: string; type: "note"; text: Inline } // a quieter line, e.g. "More details coming soon."
   | { id: string; type: "custom"; name: string } // a hand-coded piece (see case-study-custom-blocks.tsx)
@@ -244,7 +244,9 @@ function block(value: unknown, path: string): Block {
     case "code": return { id, type: "code", language: text(v.language ?? "", `${path}.language`, 30), code: text(v.code, `${path}.code`, 20000) }
     case "list": {
       if (!Array.isArray(v.items) || v.items.length > 100) fail(`${path}.items`, "should be a list")
-      return { id, type: "list", items: v.items.map((item, i) => inline(item, `${path}.items[${i}]`)) }
+      const items = v.items.map((item, i) => inline(item, `${path}.items[${i}]`))
+      // Only a real `true` counts, so a stray "ordered": "yes" in a saved file can't sneak through
+      return v.ordered === true ? { id, type: "list", items, ordered: true } : { id, type: "list", items }
     }
     case "quote": {
       const by = optionalText(v.by, `${path}.by`, 200)

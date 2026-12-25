@@ -215,21 +215,28 @@ function BlockView({ block, at, projectId, inSubsection, edit }: { block: Block;
             : <SyntaxCodeBlock language={block.language} code={block.code} />}
         </div>
       )
-    case "list":
+    case "list": {
+      // <ol> numbers its items (1, 2, 3) by itself, <ul> draws bullets. Same items either way.
+      // 📖 Learn: <ol> vs <ul>, and Tailwind's list-decimal / list-disc
+      const items = block.items.map((item, i) => <li key={i}>{formatted(item)}</li>)
+      const shown = block.ordered
+        ? <ol className="list-decimal pl-5 space-y-1">{items}</ol>
+        : <ul className="list-disc pl-5 space-y-1">{items}</ul>
       return (
         <div className={gap}>
           {edit
             ? edit.text({
                 path: [...at, "items"],
                 value: block.items.join("\n"),
-                display: <ul className="list-disc pl-5 space-y-1">{block.items.map((item, i) => <li key={i}>{formatted(item)}</li>)}</ul>,
+                display: shown,
                 placeholder: "One item per line",
                 multiline: true,
                 formatted: true,
               })
-            : <ul className="list-disc pl-5 space-y-1">{block.items.map((item, i) => <li key={i}>{formatted(item)}</li>)}</ul>}
+            : shown}
         </div>
       )
+    }
     case "quote":
       return (
         <blockquote className="my-6 border-l-2 pl-5" style={{ borderColor: "var(--border-2)" }}>

@@ -1,6 +1,6 @@
 ---
-title: AMD
-subtitle: Work, 2026
+title: Designing the agent context layer and optimizing inference at AMD
+subtitle: Dec 25, 2026
 hero-custom: amd-horizon
 below-banner: amd-nda-notice
 details:
@@ -11,9 +11,86 @@ details:
 mission: Standardize agent data retrieval with a fast, universal, self-evolving source of company data.
 ---
 
-## The Role {#amd-role}
+## Substrate: data layer for every agent {#substrate}
+
+When I joined, Substrate was a README: an idea for a shared data layer. Our team is building AI agents that run the software lifecycle, from choosing which tests to run to reporting on results. Every one of them needs the same company data. I owned Substrate's design, research and development, evaluations, adoption, and more.
 
 Context engineering is so much more than prompt engineering. The biggest engineering challenge in giving agents context in an internal AI platform is managing data created by an organization pre-AI, never designed to be joined, where every team has a slightly different idea of how data should be stored. Quality of data in → quality of data out. It's not from inference layer.
+
+## Early results {#results}
+
+**Efficiency:** Less than half the tokens. A new agent going through Substrate didn't have to work out the sources. Thousands of lines of data code are now written once and shared.
+
+**Adaptability:** Under 20 cents for the Substrate agent to read a client it had never seen and work out what Substrate should add.
+
+::note More info will be added once confidentiality is cleared.
+
+## The question of evaluation {#evals}
+
+**How do you evaluate how well Substrate is doing, and make sure it's improving itself?**
+
+The first type of evals I implemented were **conformance** evals.
+
+How to properly evaluate non-deterministic infrastructure, and the best practices, was a relatively new area for me. How do you grade the effectiveness of a reasoning system? How do you grade how well Substrate reshapes itself? The vast majority of the weight of evals for this type of work should be this type, rather than conformance, for regression testing and to ensure recursive self-improvement.
+
+[This article from Anthropic, Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), was very helpful.
+
+I broke down every task Substrate must do and considered these 5 questions to create evals:
+
+1. **What goes in?** What is the input?
+2. **How do you get a set of right answers,** and who writes it down?
+3. **What does doing well look like,** and how do you count it?
+4. **What's good enough?**
+5. **How do you keep the right answer hidden?**
+
+## A shared local inference server {#local-inference}
+
+Near the end of my term I started a second project: a local inference server that a small team of engineers can share, so agents can run on open models on our own hardware instead of paid cloud tokens. It's just getting started. The first phase sets out to answer two questions:
+
+1. **For the admin:** is it easy to set up and keep running for a small team?
+2. **For the user:** is a local model's output good enough, in quality and speed, for real workflows?
+
+### The plan
+
+**Automated from scratch:** Every setup step scripted, so the server can be rebuilt or moved to other hardware without redoing anything by hand.
+
+**Designed to scale:** Many users and many concurrent agents on one server, with load balancing across GPUs and servers later.
+
+**Know the limits:** The largest model the hardware can serve, how many agents can run at once, and how much context each user gets.
+
+**One harness, many models:** Engineers switch models without switching tools.
+
+**Guardrails:** Keep users isolated from each other, and keep agents from leaking internal data.
+
+### What I did
+
+**Got hardware online:** Set up a server with AMD Radeon AI PRO R9700 GPUs (Navi 48, gfx1201) on Ubuntu 26.04, installed ROCm 7.1 through Ubuntu's own package repository, and compiled the serving engine from source.
+
+**Picked a serving engine:** Compared vLLM against SGLang, llama.cpp, TGI, and graph-compiler approaches like TensorRT-LLM and AMD's own MIGraphX. Chose vLLM: AMD has invested directly in its ROCm support, it supports continuous batching and PagedAttention, and it loads models dynamically rather than needing a separate compile step per model, which makes swapping models easy.
+
+**Picked a client-side harness:** Surveyed coding-agent harnesses that can point at a self-hosted, OpenAI-compatible endpoint (OpenCode, Qwen Code, Cline, Continue, Aider, Codex CLI) and settled on OpenCode to standardize on, given its local-model support. T3 Code, which came up early on, turned out to be a GUI that drives a harness like OpenCode rather than one itself.
+
+**Designed the load balancer:** A config-only load balancer (nginx or HAProxy) is the obvious first choice, but it has no built-in idea of which model a server has loaded or how busy its GPUs are. Instead I scoped a small router service: one that routes by which model a node has loaded, tracks real inference load rather than connection count, health-checks backends, passes streaming responses through without buffering, and degrades gracefully if a node drops. NVIDIA Dynamo and AMD's own ROCm Infera are the production-grade versions of this idea.
+
+### Optimizations explored, with their tradeoffs
+
+**Tensor-parallel sizing:** Matching the degree of parallelism to the GPU count. Low effort, and close to a guaranteed win when it's wrong, since it decides whether every GPU actually gets used.
+
+**ROCm-specific tuning:** The flash-attention backend (Triton vs. Composable Kernel), RCCL settings for multi-GPU communication, and GPU topology, since how the GPUs are actually connected explains a lot of how well tensor parallelism scales.
+
+**Quantization:** Post-training quantization (AWQ, GPTQ, FP8) trades a small amount of output quality for a smaller memory footprint, which usually buys more concurrent requests. I decided to run the quantization and calibration ourselves rather than pull an already-quantized checkpoint, so the tradeoff is measured rather than assumed.
+
+**Speculative decoding:** N-gram-based speculation, built into vLLM, guesses likely next tokens from patterns already in the prompt, which tends to work well on code. Unlike quantization, it's lossless: the main model verifies every guess, so the output matches normal decoding, just faster when the guesses are right. I considered draft-model and Medusa-style speculation and set them aside: more setup and compatibility risk than the time available justified.
+
+### What's next
+
+Multi-user concurrency testing: running several agent sessions against the server at once to see how throughput and latency hold up.
+
+Evaluate first. The goal is to learn where local models fit, for example routing smaller tasks to the local server, not to replace frontier models. The design is being built with the team that will run it.
+
+## Learning the display stack {#display}
+
+Alongside my own projects, I shadowed engineers working on the Display Abstraction Layer, the layer that lets display code work the same way across different hardware. I followed an integration from the design discussions through to the code, to learn how a change moves through a large, long-lived driver codebase.
 
 I'd like to write about this properly once there's something I can share publicly. Until then, if you want to talk about context layers, graph indexing, or running local inference on-prem, please [reach out](mailto:r575li@uwaterloo.ca?subject=AMD%20Case%20Study&body=Hi%20Richard%2C%0A%0AI%27d%20like%20to%20hear%20more%20about%20your%20work%20at%20AMD.%0A%0A).
 

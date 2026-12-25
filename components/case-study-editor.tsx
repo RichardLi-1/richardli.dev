@@ -657,6 +657,18 @@ function BlockOptions({ block, onChange }: { block: Block; onChange: (b: Block) 
     options = block.icon
       ? <button className="text-left underline" onClick={() => { const { icon: _icon, ...rest } = block; onChange(rest) }}>Remove the small icon</button>
       : <button className="text-left underline" onClick={() => onChange({ ...block, icon: { src: "", alt: "", width: 0, height: 0 } })}>Add a small icon beside it</button>
+  } else if (block.type === "list") {
+    // Unticking removes the flag entirely, so the saved file only says "ordered" when it is
+    const setNumbered = (numbered: boolean) => {
+      const { ordered: _ordered, ...bulleted } = block
+      onChange(numbered ? { ...block, ordered: true } : bulleted)
+    }
+    options = (
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={block.ordered === true} onChange={(e) => setNumbered(e.target.checked)} />
+        Numbered (1, 2, 3) instead of bullets
+      </label>
+    )
   } else if (block.type === "code") {
     options = <label className="block">Language <input className={field} value={block.language} onChange={(e) => onChange({ ...block, language: e.target.value })} placeholder="ts, python, bash…" /></label>
   } else if (block.type === "custom") {

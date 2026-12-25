@@ -33,6 +33,7 @@
 //   ::video[What it shows](/videos/x.mov "Caption"){poster=/images/x.jpg}
 //   ::embed[Demo video](https://www.youtube-nocookie.com/embed/…)
 //   - a list item
+//   1. a numbered list item               ← any number works when reading; written back as 1, 2, 3…
 //   > A quote
 //   > — Who said it
 //   ```ts                                 ← code, as in any Markdown
@@ -120,7 +121,10 @@ const EMBED_LINE = /^::embed\[([^\]]*)\]\((\S+?)\)$/
 const ICON_LINE = /^::icon\[([^\]]*)\]\((\S+?)\)\s+(.*)$/ // ::icon[alt](src) text
 
 /** A line that starts like a block would be read as one, so plain text that does gets a "\" in front. */
-const STARTS_LIKE_BLOCK = /^(#|- |> |!\[|::|\\|```)/
+const STARTS_LIKE_BLOCK = /^(#|- |\d+\. |> |!\[|::|\\|```)/
+
+/** "1. " (or "12. ") at the start of a line: an item of a numbered list. */
+const NUMBERED_ITEM = /^\d+\. /
 
 /** Turns one section's lines into blocks. Blank lines separate blocks. */
 function readBlocks(lines: string[]): Block[] {
@@ -173,6 +177,10 @@ function readBlocks(lines: string[]): Block[] {
       i++
     } else if (line.startsWith("- ")) {
       blocks.push({ id, type: "list", items: take((l) => l.startsWith("- ")).map((l) => l.slice(2).trim()) })
+    } else if (NUMBERED_ITEM.test(line)) {
+      // The numbers typed don't matter, as in Markdown: the page counts 1, 2, 3 itself
+      const items = take((l) => NUMBERED_ITEM.test(l)).map((l) => l.replace(NUMBERED_ITEM, "").trim())
+      blocks.push({ id, type: "list", items, ordered: true })
     } else if (line.startsWith("> ") || line === ">") {
       const quoted = take((l) => l.startsWith(">")).map((l) => l.replace(/^> ?/, ""))
       const last = quoted.at(-1) ?? ""
@@ -262,7 +270,10 @@ function writeBlock(block: Block): string {
     case "video": return `::video[${oneLine(block.video.label)}](${block.video.src}${caption(block.caption)})${writeAttrs({ poster: block.video.poster })}`
     case "embed": return `::embed[${oneLine(block.title)}](${block.src})`
     case "code": return `\`\`\`${block.language.trim()}\n${block.code.replace(/\n```/g, "\n` ``")}\n\`\`\``
-    case "list": return block.items.map((item) => `- ${oneLine(item)}`).join("\n")
+    case "list": {
+      const marker = (n: number) => (block.ordered ? `${n + 1}. ` : "- ")
+      return block.items.map((item, n) => `${marker(n)}${oneLine(item)}`).join("\n")
+    }
     case "quote": return [`> ${oneLine(block.text)}`, ...(block.by ? [`> — ${oneLine(block.by)}`] : [])].join("\n")
     case "note": return `::note ${oneLine(block.text)}`
     case "custom": return `::custom ${block.name.trim()}`
