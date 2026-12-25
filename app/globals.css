@@ -544,6 +544,7 @@ html.dark {
   --hdr-tab-hover: 0.054; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
   --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it. Not raised with the fills */
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
+  --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -573,6 +574,26 @@ html.dark {
     opacity: 0;
   }
   html[data-hdr="on"] .tpd-hdr-ring[data-lit] { opacity: 1; }
+
+  /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
+     A copy of the word (from data-text) sits exactly on top of it, painted with the bright
+     image through the letters' shapes (background-clip: text). Dark mode only: there the text
+     is near-white, so a little brighter-than-white light makes it glow; on light mode's dark
+     text it would only turn the letters grey. Keep the opacity below 1: at exactly 1 Chrome
+     drew nothing at all (measured).
+     📖 Learn: background-clip: text, attr() in content */
+  html[data-hdr="on"].dark .hdr-text { position: relative; }
+  html[data-hdr="on"].dark .hdr-text::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    background: url("/images/hdr/white-1000nits.avif");
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: var(--hdr-text);
+    pointer-events: none;
+  }
   html[data-hdr="on"] .tpd-hdr-ring-light {
     position: absolute;
     inset: 0;
