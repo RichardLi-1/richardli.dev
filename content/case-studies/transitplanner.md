@@ -4,7 +4,7 @@ subtitle: Web App, 2026
 link:
   - Transit Planner website | https://www.transitplanner.app/map
   - Transit Planner source code on GitHub | https://github.com/evanzyang91/transit-planner
-hero: /videos/transitplanfinal.mov
+hero: /videos/transitplanfinal.mp4
 hero-alt: Transit Planner app demo
 hero-poster: /images/thumbnails/transitplanfinal.jpg
 hero-aspect: 960/594
@@ -111,7 +111,7 @@ We're excited to develop this further. Here are some features we've added since:
 
 Initially, bus and streetcar routes floated from one point to another. I added automatic snapping to roads as well as portals to indicate underground sections that don't have to follow road medians.
 
-::video[Road snapping feature demo](/videos/road-snapping.mov){poster=/images/thumbnails/road-snapping.jpg}
+::video[Road snapping feature demo](/videos/road-snapping.mp4){poster=/images/thumbnails/road-snapping.jpg}
 
 ### Agentic Commuter Simulation
 

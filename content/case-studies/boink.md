@@ -44,7 +44,7 @@ Growing up, I spent countless hours on virtual machines, experimenting with old 
 
 ## Design and Gameplay {#bk-design}
 
-::video[Bo!nk gameplay footage](/videos/boink-gameplay.MOV){poster=/images/thumbnails/boink-gameplay.jpg}
+::video[Bo!nk gameplay footage](/videos/boink-gameplay.mp4){poster=/images/thumbnails/boink-gameplay.jpg}
 
 As the UX designer who conceived the idea, I directed the vision of the game and created the map of several levels. We designed Bo!nk to faithfully recreate the core Inkball experience while adapting it for touch interfaces:
 
