@@ -28,6 +28,21 @@ const chip = "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs
 const iconButton = "inline-flex items-center justify-center rounded p-1 text-[var(--text-3)] hover:text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-30 disabled:pointer-events-none"
 const danger = { color: "hsl(var(--destructive))" } // the site's shadcn red, stored as an HSL triple
 
+// Hover controls: hidden until their block, section, picture or detail is hovered.
+// - `invisible` (visibility: hidden) makes hidden buttons unclickable too, so they never sit
+//   on top of the text beside them and steal its clicks.
+// - Showing is instant, but hiding waits 300ms (delay-300). That grace period lets you move
+//   from the text over to its buttons without them vanishing under the pointer on the way.
+//   It works because a `visibility` transition keeps the element visible until it ends.
+// Tailwind only builds class names it can find written out in full, hence one string per group.
+// 📖 Learn: transitioning `visibility`, Tailwind named groups (group/block, group-hover/block:)
+const reveal = "invisible opacity-0 transition-[opacity,visibility] duration-150 delay-300 focus-within:visible focus-within:opacity-100 focus-within:delay-0"
+const showOnBlockHover = `${reveal} group-hover/block:visible group-hover/block:opacity-100 group-hover/block:delay-0`
+const showOnSectionHover = `${reveal} group-hover/section:visible group-hover/section:opacity-100 group-hover/section:delay-0`
+const showOnMediaHover = `${reveal} group-hover/media:visible group-hover/media:opacity-100 group-hover/media:delay-0`
+const showOnDetailHover = `${reveal} group-hover/detail:visible group-hover/detail:opacity-100 group-hover/detail:delay-0`
+const showOnGapHover = `${reveal} group-hover/gap:visible group-hover/gap:opacity-100 group-hover/gap:delay-0`
+
 /** Reads the value at a path, e.g. ["sections", 2, "title"]. */
 function getAt(value: unknown, path: Path): unknown {
   return path.reduce<unknown>((v, key) => (v as Record<string | number, unknown> | undefined)?.[key], value)
@@ -266,7 +281,7 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
           {kind === "icon" ? "" : `No ${kind} yet`}
         </div>
       )}
-      <div className={`absolute right-2 top-2 z-10 flex gap-1 transition-opacity ${display ? "opacity-0 pointer-events-none group-hover/media:opacity-100 group-hover/media:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100" : ""} ${kind === "icon" ? "left-14 right-auto" : ""}`}>
+      <div className={`absolute right-2 top-2 z-10 flex gap-1 ${display ? showOnMediaHover : ""} ${kind === "icon" ? "left-14 right-auto" : ""}`}>
         <button className={chip} onClick={() => setPicking("main")}><ImagePlus className="h-3.5 w-3.5" />Choose</button>
         <button className={chip} onClick={() => fileRef.current?.click()}><Upload className="h-3.5 w-3.5" />Upload</button>
         {value && <button className={chip} onClick={() => setMenu((m) => !m)} aria-label="More"><MoreHorizontal className="h-3.5 w-3.5" /></button>}
@@ -311,10 +326,6 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
     </div>
   )
 }
-
-// Hover controls are both invisible and unclickable until their block, section or picture is
-// hovered (pointer-events-none): invisible buttons that still catch clicks would sit on top of
-// the text next to them and stop you clicking into it.
 
 // ── Adding blocks ────────────────────────────────────────────────────────────
 
@@ -523,12 +534,15 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           <DropLine show={drag?.kind === "block" && sameSpot(drop, { kind: "block", section, index })} />
           <div className="group/block relative" style={{ opacity: drag?.kind === "block" && drag.section === section && drag.index === index ? 0.35 : 1 }}>
             {/* Left margin: "add below" and the drag handle */}
-            <div className="absolute -left-16 top-0 flex items-center opacity-0 pointer-events-none transition-opacity group-hover/block:opacity-100 group-hover/block:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100">
+            {/* right-full + pr-4: the box reaches right up to the block's edge (the padding is
+                the visible gap), so the pointer never leaves the block on its way across */}
+            <div className={`absolute right-full top-0 flex items-center pr-4 ${showOnBlockHover}`}>
               <AddBlockMenu onAdd={(type) => addBlock(section, index + 1, type)} />
               <span className="inline-flex cursor-grab p-1" title="Drag to move" style={{ color: "var(--text-4)" }} {...dragProps({ kind: "block", section, index })}><GripVertical className="h-4 w-4" /></span>
             </div>
             {/* Right margin: move, duplicate, options, delete */}
-            <div className="absolute -right-3 top-0 z-10 flex translate-x-full flex-col opacity-0 pointer-events-none transition-opacity group-hover/block:opacity-100 group-hover/block:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100">
+            {/* Same idea on the right: starts at the block's edge, pl-3 is the visible gap */}
+            <div className={`absolute right-0 top-0 z-10 flex translate-x-full flex-col pl-3 ${showOnBlockHover}`}>
               <button className={iconButton} disabled={index === 0} onClick={() => moveBlock({ section, index }, { section, index: index - 1 })} aria-label="Move up"><ArrowUp className="h-3.5 w-3.5" /></button>
               <button className={iconButton} disabled={index === count - 1} onClick={() => moveBlock({ section, index }, { section, index: index + 2 })} aria-label="Move down"><ArrowDown className="h-3.5 w-3.5" /></button>
               <button className={iconButton} onClick={() => setBlocks(section, (all) => [...all.slice(0, index + 1), { ...structuredClone(block), id: newId() }, ...all.slice(index + 1)])} aria-label="Duplicate"><Copy className="h-3.5 w-3.5" /></button>
@@ -547,10 +561,10 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         <div {...dropProps((after) => ({ kind: "section", index: after ? index + 1 : index }), "section")}>
           <DropLine show={drag?.kind === "section" && sameSpot(drop, { kind: "section", index })} />
           <div className="group/section relative" style={{ opacity: drag?.kind === "section" && drag.index === index ? 0.35 : 1 }}>
-            <div className={`absolute -left-9 ${top} opacity-0 pointer-events-none transition-opacity group-hover/section:opacity-100 group-hover/section:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100`}>
+            <div className={`absolute right-full ${top} pr-2 ${showOnSectionHover}`}>
               <span className="inline-flex cursor-grab p-1" title="Drag to move the whole section" style={{ color: "var(--text-3)" }} {...dragProps({ kind: "section", index })}><GripVertical className="h-5 w-5" /></span>
             </div>
-            <div className={`absolute right-0 ${top} z-10 flex items-center gap-1 opacity-0 pointer-events-none transition-opacity group-hover/section:opacity-100 group-hover/section:pointer-events-auto focus-within:pointer-events-auto focus-within:opacity-100`}>
+            <div className={`absolute right-0 ${top} z-10 flex items-center gap-1 ${showOnSectionHover}`}>
               <span className="text-[11px]" style={{ color: "var(--text-4)" }} title="The section's anchor: /page#anchor links here (change it in Settings)">#{section.id}</span>
               <button className={iconButton} disabled={index === 0} onClick={() => setSections((all) => reorder(all, index, index - 1))} aria-label="Move section up"><ArrowUp className="h-3.5 w-3.5" /></button>
               <button className={iconButton} disabled={index === study.sections.length - 1} onClick={() => setSections((all) => reorder(all, index, index + 2))} aria-label="Move section down"><ArrowDown className="h-3.5 w-3.5" /></button>
@@ -710,7 +724,7 @@ function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onSt
           <div key={i} className="group/detail relative">
             <input className="section-label mb-1 w-full bg-transparent focus:outline-none" value={d.label} onFocus={onStart} onChange={(e) => set(i, { label: e.target.value })} placeholder="Label" />
             <textarea className={`${field} resize-none`} rows={Math.max(1, d.lines.length)} value={d.lines.join("\n")} onFocus={onStart} onChange={(e) => set(i, { lines: e.target.value.split("\n") })} />
-            <div className="absolute right-0 top-0 flex opacity-0 pointer-events-none group-hover/detail:opacity-100 group-hover/detail:pointer-events-auto focus-within:pointer-events-auto">
+            <div className={`absolute right-0 top-0 flex ${showOnDetailHover}`}>
               <button className={iconButton} disabled={i === 0} onClick={() => onChange(reorder(details, i, i - 1), true)} aria-label="Move up"><ArrowUp className="h-3 w-3" /></button>
               <button className={iconButton} disabled={i === details.length - 1} onClick={() => onChange(reorder(details, i, i + 2), true)} aria-label="Move down"><ArrowDown className="h-3 w-3" /></button>
               <button className={iconButton} onClick={() => onChange(details.filter((_, j) => j !== i), true)} aria-label="Delete"><Trash2 className="h-3 w-3" /></button>
