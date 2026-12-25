@@ -194,15 +194,18 @@ function cleanPageMap(raw: unknown): PageMap | null {
   }
 }
 
-/** A tool whose single input must be one of `values`. */
+/** A tool whose single input should be one of `values`. */
 function enumTool(name: string, description: string, field: string, values: string[]): Anthropic.Tool {
   return {
     name,
     description,
-    // strict: the API guarantees the input matches the schema, so the model
-    // can only pick an id that's actually on the page (the enum below).
-    // 📖 Learn: strict tool use
-    strict: true,
+    // Not `strict: true`, on purpose. Strict mode compiles each new schema into a
+    // grammar before answering, and these enums change on every page (t1, t2… and
+    // the section ids), so almost every Drive request paid for a fresh compile:
+    // measured ~6.9s with strict vs ~0.4s without, which was most of the wait at
+    // each tour stop. The enum still tells the model which ids exist, and
+    // toAction() below drops any id that isn't on the page.
+    // 📖 Learn: strict tool use and grammar caching (structured outputs)
     input_schema: {
       type: "object",
       properties: { [field]: { type: "string", enum: values } },
@@ -229,7 +232,7 @@ function buildAgentTools(page: PageMap): Anthropic.Tool[] {
   tools.push({
     name: "start_tour",
     description: `Start a guided tour: 2-${MAX_TOUR_STOPS} pages in a good order. The site takes the visitor to each stop and asks you to present it. Your LAST action.`,
-    strict: true,
+    // Not strict either (see enumTool): toAction() keeps only real page paths
     input_schema: {
       type: "object",
       properties: {
@@ -298,7 +301,8 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
     const value = input?.[field]
     return typeof value === "string" && allowed.includes(value) ? value : null
   }
-  // Belt and braces: strict mode already enforces these enums
+  // The tools aren't strict (see enumTool), so this is the real check: an id or
+  // path the model made up is dropped here instead of reaching the browser
   switch (block.name) {
     case "open_page": {
       const path = pick("path", SITE_PAGES.map((p) => p.path))
@@ -319,7 +323,7 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
     case "start_tour": {
       const valid = new Set(SITE_PAGES.map((p) => p.path))
       const raw = Array.isArray(input?.stops) ? input.stops : []
-      // Valid, no repeats, capped (strict mode can't express "at most 5")
+      // Valid, no repeats, capped (the schema doesn't say "at most 5")
       const stops = [...new Set(raw.filter((s): s is string => typeof s === "string" && valid.has(s)))].slice(0, MAX_TOUR_STOPS)
       return stops.length ? { type: "start_tour", stops } : null
     }
