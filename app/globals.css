@@ -845,6 +845,42 @@ html:not(.dark) .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segm
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
 }
 
+/* Nav highlight: when no tab is selected (opening a case study from Home),
+   the thumb fades and shrinks a little instead of vanishing, and grows back on
+   the way to a tab page. The header switches the selection a moment after the
+   new page appears so there's a change to animate (components/animated-header.tsx,
+   shownNav). Glisse marks "nothing selected" with data-hidden on the control.
+   - The shrink uses the `scale` property, not `transform`: Glisse writes the
+     thumb's position into its inline transform, and `scale` is a separate
+     property that stacks on top of it instead of replacing it.
+   - Animating the thumb element itself means its pseudo-elements (the
+     specular ring, the HDR light) fade and shrink along with it.
+   - transform-origin: the thumb's box starts under the first tab and its
+     transform slides it over, so shrinking around its own centre (50%) would
+     also pull it towards Home. --nav-thumb-index (set by the header only while
+     it switches) moves the origin to the tab it's on. Unset, it's 0: 50%.
+   - :not([data-lifted]): while you press and drag the thumb, Glisse's own
+     timings apply untouched.
+   📖 Learn: CSS individual transform properties (scale), transform-origin */
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segmented-thumb {
+  transform-origin: calc(50% + var(--nav-thumb-index, 0) * var(--lg-tab-width)) 50%;
+}
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile):not([data-lifted]) .lg-segmented-thumb {
+  transition: opacity 220ms ease-out, scale 220ms ease-out;
+}
+/* Shrunk whenever no tab is selected: [data-hidden] once Glisse has started,
+   :not(:has([data-selected])) before it has (a page with no tab selected, on
+   its very first frame), so the way back in always grows from the same size.
+   📖 Learn: CSS :has() */
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile):is([data-hidden], :not(:has([data-selected]))) .lg-segmented-thumb {
+  scale: 0.85;
+}
+/* Reduce Motion: no shrink, just Glisse's own quick fade */
+@media (prefers-reduced-motion: reduce) {
+  .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):not([data-lifted]) .lg-segmented-thumb { transition: opacity 140ms ease; }
+  .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):is([data-hidden], :not(:has([data-selected]))) .lg-segmented-thumb { scale: none; }
+}
+
 /* Glass that holds text (.spec-surface: the chat sheet and window, the photo
    card) is more opaque than Glisse's regular glass, so small grey labels stay
    readable over anything: darker in dark mode (Glisse's is 40,40,40 at 62%),
