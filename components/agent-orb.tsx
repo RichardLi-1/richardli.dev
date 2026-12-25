@@ -41,10 +41,15 @@ const RETURN_HOME_MS = 1600 // idle this long after acting → fly back to the d
 const ARRIVE_DELAY_MS = 700 // let a new page render before presenting it
 const BETWEEN_STOPS_MS = 1200 // pause after presenting a stop, before the next one
 const ARRIVE_TIMEOUT_MS = 6000 // a tour page that hasn't opened by now: try again, then skip it
-const READ_MS_PER_CHAR = 45 // time to read a tour stop's text before the orb moves on
-const READ_MIN_MS = 2500
-const READ_MAX_MS = 7000
+// Time to read a tour stop's text before the orb moves on. 55ms a character is
+// about 200 words a minute, a relaxed pace: the bubble moves while the orb points,
+// which makes it slower to read. (It was 45ms capped at 7s, which cut off any
+// reply over ~155 characters; replies in testing were 120 to 290.)
+const READ_MS_PER_CHAR = 55
+const READ_MIN_MS = 3000
+const READ_MAX_MS = 11000
 const GAP = 14 // px between the orb and what it points at
+const MOBILE_NAV_CLEARANCE = 96 // px kept free at the bottom on phones, where the nav pill sits
 
 // ── Talking to the orb from outside React ───────────────────────────────────
 // The chat window (in the header) and the orb (in the layout) are in different
@@ -112,6 +117,50 @@ async function ensureVisible(el: HTMLElement, smooth: boolean) {
   await waitForSettle(el)
 }
 
+/**
+ * Scrolls a section's heading to about a quarter of the way down the screen:
+ * clear of the sticky header, with the section's content in view below it.
+ * (block: "start" alone put headings at the very top, under the header.)
+ */
+async function scrollToReadingSpot(el: HTMLElement, smooth: boolean) {
+  // scroll-margin-top is the space scrollIntoView leaves above the element. It's
+  // set just for this scroll, then put back. scrollIntoView (rather than
+  // window.scrollTo) because this site scrolls .app-scroll-shell, not the window,
+  // and scrollIntoView finds whichever box actually scrolls.
+  // 📖 Learn: CSS scroll-margin
+  const before = el.style.scrollMarginTop
+  el.style.scrollMarginTop = `${Math.round(window.innerHeight * 0.25)}px`
+  el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
+  await waitForSettle(el)
+  el.style.scrollMarginTop = before
+}
+
+const isHeading = (el: HTMLElement) => /^H[1-4]$/.test(el.tagName) || el.classList.contains("section-label")
+
+/**
+ * What to point at for a section: its heading. A whole section can be taller than
+ * the screen (the home page's Work grid is ~1400px, ~1800px on a phone), so a ring
+ * around it had its edges off screen and looked like nothing was highlighted.
+ */
+function headingOf(section: HTMLElement): HTMLElement {
+  if (isHeading(section)) return section
+  return section.querySelector<HTMLElement>("h1, h2, h3, h4, .section-label") ?? section
+}
+
+/**
+ * The box to point at. For a heading, just its text: a heading is as wide as the
+ * column, so a ring around the element itself would be mostly empty space, and
+ * the orb would have no room beside it.
+ */
+function boxOf(el: HTMLElement): DOMRect {
+  if (!isHeading(el)) return el.getBoundingClientRect()
+  // A Range around the heading's contents measures the text, not the block
+  // 📖 Learn: Range.getBoundingClientRect
+  const range = document.createRange()
+  range.selectNodeContents(el)
+  return range.getBoundingClientRect()
+}
+
 /** How long to leave a reply on screen: longer text gets longer, within limits. */
 const readingTime = (text: string) => clamp(text.length * READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS)
 
@@ -130,7 +179,7 @@ function highlight(el: HTMLElement) {
   ring.style.borderRadius = `${radius + pad}px`
   // Measured every frame, not once, so the ring stays on `el` if the visitor scrolls
   const follow = () => {
-    const rect = el.getBoundingClientRect()
+    const rect = boxOf(el)
     Object.assign(ring.style, {
       left: `${rect.left - pad}px`,
       top: `${rect.top - pad}px`,
@@ -147,12 +196,15 @@ function highlight(el: HTMLElement) {
 /** Where the orb should sit to point at `rect`: beside it if there's room, else below. */
 function spotNextTo(rect: DOMRect): Point {
   const r = ORB_SIZE / 2
-  const y = clamp(rect.top + rect.height / 2, r + 8, window.innerHeight - r - 8)
+  // Lowest the orb may sit: on phones, above the nav pill instead of on top of it
+  const bottomInset = window.innerWidth < 768 ? MOBILE_NAV_CLEARANCE : 8
+  const maxY = window.innerHeight - r - bottomInset
+  const y = clamp(rect.top + rect.height / 2, r + 8, maxY)
   if (rect.right + GAP + ORB_SIZE < window.innerWidth - 8) return { x: rect.right + GAP + r, y }
   if (rect.left - GAP - ORB_SIZE > 8) return { x: rect.left - GAP - r, y }
   return {
     x: clamp(rect.left + rect.width / 2, r + 8, window.innerWidth - r - 8),
-    y: clamp(rect.bottom + GAP + r, r + 8, window.innerHeight - r - 8),
+    y: clamp(rect.bottom + GAP + r, r + 8, maxY),
   }
 }
 
@@ -282,18 +334,18 @@ export function AgentOrb() {
           if (!el) break
           await ensureVisible(el, smooth)
           if (!alive(token)) return
-          await flyTo(spotNextTo(el.getBoundingClientRect()))
+          await flyTo(spotNextTo(boxOf(el)))
           highlight(el)
           await sleep(POINT_HOLD_MS)
           break
         }
         case "scroll_to": {
-          const el = document.getElementById(action.section)
-          if (!el) break
-          el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
-          await waitForSettle(el)
+          const section = document.getElementById(action.section)
+          if (!section) break
+          const el = headingOf(section)
+          await scrollToReadingSpot(el, smooth)
           if (!alive(token)) return
-          await flyTo(spotNextTo(el.getBoundingClientRect()))
+          await flyTo(spotNextTo(boxOf(el)))
           highlight(el)
           await sleep(POINT_HOLD_MS)
           break
