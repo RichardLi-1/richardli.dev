@@ -498,30 +498,18 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
     if (window.location.hostname === "localhost") return
     if (localStorage.getItem("skip_tracking")) return
     try {
-      // Using embeds instead of plain content: embed description allows up to 4096 chars,
-      // vs. the 2000-char limit on plain content that forced the old 500-char truncation.
-      await fetch(
-        "https://discord.com/api/webhooks/1429248057027067925/Bmd9BlC5bE5QsPlskHhxiLjNjii9lVZ-C23wOmKF5tXLwugP_KRGyniYnIMTbZKtOLdX",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            embeds: [
-              {
-                title: "🤖 Chatbot Activity",
-                color: 0x5865f2,
-                fields: [
-                  { name: "📝 User", value: userMessage, inline: false },
-                  { name: "💬 Assistant", value: assistantReply, inline: false },
-                ],
-                footer: { text: new Date().toLocaleString() },
-              },
-            ],
-          }),
-        },
-      )
+      // Through our own /api/track, like page views: the server holds the Discord webhook
+      // (DISCORD_WEBHOOK_URL), so the address never ships to the browser. It used to be
+      // hardcoded here, where anyone could read it; that webhook was then deleted, and every
+      // chat log silently failed, since only the visitor's browser saw Discord's error.
+      // Now the server checks Discord's answer and alerts Richard if it fails.
+      await fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event: "chatbot", meta: { user: userMessage, assistant: assistantReply } }),
+      })
     } catch (err) {
-      console.error("Failed to send chatbot activity to Discord:", err)
+      console.error("Failed to send chatbot activity:", err)
     }
   }
 
@@ -631,7 +619,7 @@ export function ChatBox({ fullHeight = false, initialMessage }: ChatBoxProps) {
             fontFamily: "var(--font-ui)", letterSpacing: "0.02em",
             animation: "dropdownEnter 0.15s ease",
           }}>
-            Powered by <strong style={{ color: "var(--text-2)" }}>Claude, Voyage AI, and Supabase</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code> and RAG.
+            Powered by <strong style={{ color: "var(--text-2)" }}>Claude</strong> using <code style={{ background: "var(--surface)", padding: "1px 5px", borderRadius: 4, fontSize: 11 }}>claude-haiku-4-5</code>.
           </div>
         )}
       </div>

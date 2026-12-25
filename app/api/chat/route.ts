@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk"
 import type { NextRequest } from "next/server"
 import { SYSTEM_PROMPT } from "@/lib/system-prompt"
-import { retrieve, rewriteQuery } from "@/lib/retrieve"
 import { getPostHogClient } from "@/lib/posthog-server"
 import { mainProjects } from "@/components/mainProjects"
 import { SITE_PAGES, type AgentAction, type PageMap } from "@/lib/agent"
@@ -374,28 +373,14 @@ export async function POST(req: NextRequest) {
             : content,
       }),
     )
-    let context = ""
-
+    // No retrieval step: the chatbot answers from its system prompt (and, in Drive, the
+    // page map). It used to rewrite each question with Haiku, embed it with Voyage and search
+    // a Supabase database, but that database was deleted in Oct 2026 and every search came
+    // back empty, so those two calls only delayed each reply. Removed Dec 2026.
     if (greeting) {
-      // Opening line: no visitor question exists yet, so skip RAG (nothing to search for).
+      // Opening line: no visitor question exists yet
       apiMessages = [{ role: "user", content: buildGreetingPrompt() }]
     } else {
-      // Rewrite the full conversation into a standalone query before retrieval.
-      // This fixes vague follow-ups like "tell me more about that" — the rewriter
-      // resolves the pronoun/reference using prior turns before we embed anything.
-      // Exception: a tour stop ("(site: tour stop …)", sent by the agent orb)
-      // already knows its topic: the page. Searching by the page's label skips
-      // a whole Haiku call, so each stop starts talking sooner.
-      const lastMessage = messages[messages.length - 1]?.content
-      const isTourStop = pageMap && typeof lastMessage === "string" && lastMessage.startsWith("(site:")
-      const searchQuery = isTourStop
-        ? (SITE_PAGES.find((p) => p.path === pageMap.path)?.label ?? pageMap.path)
-        : await rewriteQuery(messages)
-      const chunks = await retrieve(searchQuery)
-      context = chunks.length
-        ? `\n\nRELEVANT CONTEXT:\n${chunks.map((c, i) => `${i + 1}. ${c}`).join("\n\n")}`
-        : ""
-
       // The AI greeting makes the conversation start with an assistant turn. Prepend a
       // placeholder user turn so the history always alternates starting with "user".
       if (apiMessages[0]?.role === "assistant") {
@@ -408,7 +393,7 @@ export async function POST(req: NextRequest) {
     // 📖 Learn: Anthropic streaming — https://docs.anthropic.com/en/api/messages-streaming
     const stream = client.messages.stream({
       model: "claude-haiku-4-5",
-      system: SYSTEM_PROMPT + context + (pageMap ? buildAgentSystem(pageMap) : ""),
+      system: SYSTEM_PROMPT + (pageMap ? buildAgentSystem(pageMap) : ""),
       messages: apiMessages,
       // 300 = reply + the [Q: ...] follow-up. Agent mode adds room for tool calls.
       max_tokens: pageMap ? 500 : 300,

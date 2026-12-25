@@ -11,6 +11,7 @@ import { startAgentRun, EXPAND_CHAT_EVENT } from "@/components/agent-orb"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { runChatTurn } from "@/lib/chat-client"
 import { cn } from "@/lib/utils"
+import { optimizedImageProps } from "@/lib/optimized-image"
 // Each image's width/height, generated from public/images/projects by scripts/generate-image-placeholders.mjs
 // before every dev/build (same file CaseStudyImage uses)
 import placeholders from "@/lib/image-placeholders.json"
@@ -44,10 +45,18 @@ function OrbVisual() {
 
 // A card image with a skeleton: a shimmering box in the image's exact shape until it loads,
 // then the image fades in. Knowing the shape up front (IMAGE_SIZES) is what keeps the masonry
-// columns from jumping as images arrive. Images with no known size (outside public/images/projects,
-// or transparent ones the generator skips) get a 16:10 box that gives way to the real shape on load.
+// columns from jumping as images arrive. Images with no known size (outside public/images/projects)
+// get a 16:10 box that gives way to the real shape on load.
+// How wide a card is, for picking an image file: one column on phones and small tablets,
+// two from 832px wide, three from 1224px (the `columns: "360px 3"` gallery below).
+const CARD_SIZES = "(max-width: 831px) 100vw, (max-width: 1223px) 50vw, 33vw"
+
 function ExperimentImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const size = IMAGE_SIZES[src]
+  // A resized WebP copy from Next's image optimizer instead of the original (the Father
+  // Figure banner alone is a 3.3 MB PNG). The card's CSS sets its width, so this only
+  // changes which file downloads. lib/optimized-image.ts explains how.
+  const optimized = optimizedImageProps(src, size, CARD_SIZES)
   const ref = useRef<HTMLImageElement>(null)
   const [loaded, setLoaded] = useState(false)
 
@@ -76,7 +85,9 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
       )}
       <img
         ref={ref}
-        src={src}
+        src={optimized?.src ?? src}
+        srcSet={optimized?.srcSet}
+        sizes={optimized?.sizes}
         alt={alt}
         loading="lazy"
         onLoad={() => setLoaded(true)}
@@ -89,6 +100,45 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
         }}
       />
     </div>
+  )
+}
+
+// A card video that plays only while it's on screen. With autoPlay, the browser
+// downloaded the whole file (13 MB for the bike-share map) the moment the page
+// opened, competing with the images above it. preload="none" fetches nothing
+// until it comes within 200px of the screen; then it plays, and it pauses when it
+// leaves. The poster shows until the first frame, as before.
+// 📖 Learn: IntersectionObserver (rootMargin), <video preload>
+function ExperimentVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) video.play().catch(() => {}) // AbortError if it unmounts mid-play
+        else video.pause()
+      },
+      { rootMargin: "200px" },
+    )
+    observer.observe(video)
+    return () => observer.disconnect()
+  }, [src])
+
+  return (
+    // muted + playsInline are both required for playing from code on iOS Safari
+    <video
+      ref={ref}
+      src={src}
+      aria-label={label} // what screen readers announce (the card's title may be hidden)
+      poster={poster}
+      preload="none"
+      muted
+      loop
+      playsInline
+      style={{ display: "block", width: "100%", height: "auto" }}
+    />
   )
 }
 
@@ -108,6 +158,9 @@ type Experiment = {
   video?: string       // optional .mp4 that autoplays (muted, looping) in place of the image
   visual?: ReactNode   // optional: a custom element shown instead of an image (e.g. <OrbVisual />)
   description?: string // one short line under the title
+  hideTitle?: boolean  // optional: no visible title; it's still read out by screen readers
+  credit?: string      // optional: small print in the media's corner, e.g. the attribution a
+                       // map's licence asks for wherever the map is shown
   link?: string        // optional: makes the whole card clickable and shows a ↗ arrow.
                        // "https://..." opens in a new tab; "/page" stays on the site
   onClick?: () => void // optional: runs on click instead of following a link, shows a ▶ icon
@@ -178,7 +231,10 @@ const EXPERIMENTS: Experiment[] = [
     title: "Every Bike Share Toronto ride on one day, mapped",
     image: "/images/projects/experiments/bike-share-rides.jpg", // poster: a busy moment ~40% in, since the first frame is nearly empty
     video: "/videos/bike-share-rides.mp4",
-    description: "45,305 rides on Thursday, August 13, 2026. Data: City of Toronto Open Data. Map © CARTO, © OpenStreetMap contributors.",
+    hideTitle: true,
+    // OpenStreetMap's and CARTO's terms, and the City's open data licence, all ask for credit
+    // wherever the map appears, so it stays, just smaller and on the video
+    credit: "Data: City of Toronto Open Data · Map © CARTO, © OpenStreetMap contributors",
     link: "https://x.com/transitfanner/status/2118788160641548581",
   },
 
@@ -301,20 +357,16 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
   const card = (
     <>
       {/* .squircle + overflow hidden rounds the media's corners to match the rest of the site */}
-      <div className="squircle" style={{ overflow: "hidden", background: "var(--card-bg)", border: "1px solid var(--border-2)" }}>
+      <div className="squircle" style={{ position: "relative", overflow: "hidden", background: "var(--card-bg)", border: "1px solid var(--border-2)" }}>
+        {experiment.credit && (
+          <span style={{ position: "absolute", right: 6, bottom: 6, zIndex: 1, maxWidth: "calc(100% - 12px)", padding: "2px 6px", borderRadius: 6, fontSize: 9, lineHeight: 1.4, color: "var(--text-3)", background: "var(--glass-bg)" }}>
+            {experiment.credit}
+          </span>
+        )}
         {experiment.visual ? (
           experiment.visual
         ) : experiment.video ? (
-          // muted + playsInline are both required for autoplay on iOS Safari
-          <video
-            src={experiment.video}
-            poster={experiment.image}
-            autoPlay
-            muted
-            loop
-            playsInline
-            style={{ display: "block", width: "100%", height: "auto" }}
-          />
+          <ExperimentVideo src={experiment.video} poster={experiment.image} label={experiment.title} />
         ) : (
           // Each image keeps its natural aspect ratio, which creates the uneven column heights.
           // With an imageDark, both render and CSS hides one per theme (next-themes puts a "dark"
@@ -332,10 +384,13 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, padding: "10px 2px 0" }}>
-        <span style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 14, color: "var(--text)" }}>{experiment.title}</span>
-        {/* ↗ = goes somewhere (link), ▶ = starts something (onClick); plain cards get neither */}
-        {experiment.link && <ArrowUpRight className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)" }} />}
-        {!experiment.link && experiment.onClick && <Play className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)" }} />}
+        {experiment.hideTitle
+          ? <span className="sr-only">{experiment.title}</span>
+          : <span style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 14, color: "var(--text)" }}>{experiment.title}</span>}
+        {/* ↗ = goes somewhere (link), ▶ = starts something (onClick); plain cards get neither.
+            marginLeft auto keeps the icon on the right even when the title is hidden. */}
+        {experiment.link && <ArrowUpRight className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)", marginLeft: "auto" }} />}
+        {!experiment.link && experiment.onClick && <Play className="w-4 h-4 shrink-0" style={{ color: "var(--text-3)", marginLeft: "auto" }} />}
       </div>
       {experiment.description && (
         <p style={{ fontFamily: "'SFCamera', sans-serif", fontSize: 13, lineHeight: 1.5, color: "var(--text-3)", margin: "4px 2px 0" }}>{experiment.description}</p>

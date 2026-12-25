@@ -10,6 +10,15 @@
 //   externalOnly — card click goes to externalLink (no on-site case study page)
 //   githubLink  — if present, a GitHub icon button appears on hover, left of "Try it out"
 //   hidden      — excludes the project from all grids
+//   thumb       — optional small still (96x96) for places that show the project tiny, like
+//                 the "next case study" button. Required when `image` is a video: a 48px
+//                 thumbnail must never download a whole video (it was 19 MB on /amd).
+//   caption     — optional homepage line that replaces "Title — description" with a
+//                 sentence naming the project inside it: { before, name, after? }.
+//                 `name` is drawn bold (and glows on HDR screens in dark mode).
+//                 `description` stays: the projects page and others still use it.
+//   windowFrame — homepage card shows the media inside an app window on a
+//                 gradient (components/window-frame.tsx); aspect = media width / height
 //   banner      — where the banner sits on the project's own page, so the
 //                 iOS-style launch animation (components/app-launch.tsx) can fly
 //                 the card straight there: aspect = width / height, top = px
@@ -17,6 +26,9 @@
 //                 Measured with the page scrolled to the top. If a page header
 //                 changes, a stale number only causes a small mid-air re-aim,
 //                 and the real position is then remembered on that device.
+/** A homepage sentence with the project's name inside it (the `caption` field above). */
+export type ProjectCaption = { before: string; name: string; after?: string }
+
 export const mainProjects = [
   {
     id: "amd",
@@ -24,6 +36,9 @@ export const mainProjects = [
     title: "AMD",
     year: "2026",
     description: "Building a universal data context layer for agents",
+    // "as ProjectCaption" tells TypeScript the full shape, `after` included, since this
+    // untyped list would otherwise only know the parts written here
+    caption: { before: "Building a universal context layer at ", name: "AMD" } as ProjectCaption,
     // Generated 16:9 card from public/logos/AMD_BIG.D.png on the --card-bg tone.
     // Source capped at 1200px wide on purpose: Next never upscales past the
     // source, so capping it caps every srcset entry (same reasoning as safuture).
@@ -40,7 +55,14 @@ export const mainProjects = [
     title: "Transit Planner",
     year: "2026",
     description: "Transit planning agents and transit modelling",
-    image: "/videos/transitplanfinal.mov",
+    image: "/videos/transitplanfinal.mp4",
+    thumb: "/images/projects/transitplanner/thumb.webp", // a frame from the video, 3 KB
+    // Homepage card: show the video as an app window on a gradient
+    // (components/window-frame.tsx). The video is 960x594, but around 7 to 9s in its top
+    // 15 rows go black (from the screen recording), which showed as a black strip under the
+    // title bar. So the window is 16 rows shorter (578) and the video sits at the bottom
+    // (object-bottom in app/page.tsx): only those top rows are trimmed.
+    windowFrame: { aspect: 960 / 578 },
     logo: "",
     tags: ["iOS", "Swift", "Game Development"],
     colors: "#ffffff",
@@ -137,6 +159,7 @@ export const mainProjects = [
     year: "2025",
     description: "Eye Tester App",
     image: "/videos/4sight.mp4",
+    thumb: "/images/projects/4sight/thumb.webp", // a frame from the video, 2 KB
     logo: "/images/projects/4sight/logo.png",
     tags: ["iOS", "Swift", "App Development"],
     colors: "",

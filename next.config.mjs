@@ -14,6 +14,10 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   images: {
+    // The qualities pages may ask the optimizer for: 75 is next/image's default
+    // (the homepage cards); 85 is for case study screenshots with small text
+    // (lib/optimized-image.ts). Next 16 will refuse any quality not listed here.
+    qualities: [75, 85],
     remotePatterns: [
       {
         protocol: "https",

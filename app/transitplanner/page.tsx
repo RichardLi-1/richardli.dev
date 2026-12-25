@@ -206,11 +206,11 @@ export default function TransitPlannerProjectPage() {
           <StaggeredContent delay={100}>
             {/* data-launch-target: the homepage card morphs into this banner (components/app-launch.tsx) */}
             <div data-launch-target className="relative w-full overflow-hidden squircle rounded-lg bg-[var(--surface)]" style={{ aspectRatio: "960/594", borderRadius: 16 }}>
-              {/* poster: shown instantly while the 19 MB video downloads; without it
+              {/* poster: shown instantly while the video (3.9 MB) downloads; without it
                   the box stays empty until the first frame decodes. Same JPEG the
                   homepage card uses (public/images/thumbnails/). */}
               <video
-                src="/videos/transitplanfinal.mov"
+                src="/videos/transitplanfinal.mp4"
                 poster="/images/thumbnails/transitplanfinal.jpg"
                 aria-label="Transit Planner app demo"
                 className="w-full h-full object-cover squircle"
@@ -540,11 +540,12 @@ export default function TransitPlannerProjectPage() {
                 
                 <h3 className="font-semibold mt-4 mb-2 text-lg">Surface Route Accuracy</h3>
               <p className="mb-2">Initially, bus and streetcar routes floated from one point to another. I added automatic snapping to roads as well as portals to indicate underground sections that don't have to follow road medians.</p>
-            {/* poster: shown while the 37 MB video downloads. aspectRatio reserves the
+            {/* poster: shown while the video (1.9 MB) downloads. aspectRatio reserves the
                 box up front, so the page doesn't jump when the video loads
-                (2372×1544 = the video's real size). */}
+                (2372×1544 = the original recording's shape; the file is now
+                1536×1000, twice this column's width, which is the same shape). */}
             <video
-              src="/videos/road-snapping.mov"
+              src="/videos/road-snapping.mp4"
               poster="/images/thumbnails/road-snapping.jpg"
               aria-label="Road snapping feature demo"
               autoPlay

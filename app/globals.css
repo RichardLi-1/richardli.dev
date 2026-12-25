@@ -460,6 +460,97 @@ h3 {
 
 .photo-card:hover { transform: scale(0.98); }
 
+/* ── Window frame (components/window-frame.tsx) ─────────────────── */
+/* Media shown as a macOS-style app window on a soft gradient. Everything is
+   sized from the backdrop box with container query units (cqw = 1% of its
+   width, cqh = 1% of its height, cqmin = whichever is smaller), so the window
+   fits the same way in a wide desktop card and a small phone card.
+   📖 Learn: CSS container queries and container query units */
+:root,
+.dark {
+  /* Deep plum to indigo: soft against the black page */
+  --window-backdrop: linear-gradient(135deg, #4a2a4f 0%, #33305e 50%, #232c52 100%);
+}
+.light {
+  /* Pastel pink to lavender to periwinkle */
+  --window-backdrop: linear-gradient(135deg, #f9d9e8 0%, #e6d8f6 50%, #d6e0f8 100%);
+}
+:root {
+  /* macOS's close, minimize and zoom dots; the same in both themes */
+  --window-dot-close: #ff5f57;
+  --window-dot-minimize: #febc2e;
+  --window-dot-zoom: #28c840;
+}
+.window-frame-backdrop {
+  /* Makes this box the "container" the cq units below measure */
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--window-backdrop);
+}
+.window-frame {
+  --bar: clamp(14px, 4cqw, 26px); /* title bar height */
+  --gap: 8cqmin; /* space between the window and the backdrop's edges */
+  /* As wide as fits: the full width minus the gaps, unless the height runs out
+     first. Then it's the width that keeps the media's shape in the height left
+     over (minus the gaps and the title bar). min() picks the smaller. */
+  width: min(
+    100cqw - 2 * var(--gap),
+    (100cqh - 2 * var(--gap) - var(--bar)) * var(--window-content-aspect)
+  );
+  border-radius: clamp(6px, 1.4cqw, 12px);
+  overflow: hidden;
+  background: var(--card-bg);
+  /* a hairline outline, then two soft shadows (a close one and a wide one) */
+  box-shadow:
+    0 0 0 1px var(--border-2),
+    0 4px 10px rgb(0 0 0 / 0.14),
+    0 18px 40px rgb(0 0 0 / 0.24);
+}
+.window-frame-bar {
+  position: relative;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bar) * 0.3);
+  padding-left: calc(var(--bar) * 0.45);
+  /* the line under the bar is an inset shadow, so it adds no height */
+  box-shadow: inset 0 -1px var(--border-2);
+}
+.window-frame-dot {
+  width: calc(var(--bar) * 0.42);
+  height: calc(var(--bar) * 0.42);
+  border-radius: 50%;
+}
+.window-frame-dot-close { background: var(--window-dot-close); }
+.window-frame-dot-minimize { background: var(--window-dot-minimize); }
+.window-frame-dot-zoom { background: var(--window-dot-zoom); }
+.window-frame-title {
+  /* Centred on the whole bar, not on the space after the dots */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: calc(var(--bar) * 0.46);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  pointer-events: none;
+}
+/* Too small to read in a narrow card (phones): just the dots */
+@container (max-width: 420px) {
+  .window-frame-title { display: none; }
+}
+.window-frame-content {
+  position: relative;
+  aspect-ratio: var(--window-content-aspect);
+  overflow: hidden;
+}
+
 /* ── Glisse (experimental) ──────────────────────────────────────── */
 /* Glisse (https://glisse.kelvinzhang.ca) injects its own stylesheet at the very
    start of <head>, so a rule here wins over one of its rules with the same
@@ -536,18 +627,145 @@ html.dark {
    turns the glow off the moment the window moves to an ordinary screen.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
-  --hdr-fill: 0.04; /* at rest. Over light glass: about 1.05x regular white, picked by eye on a MacBook Pro */
-  --hdr-fill-hover: 0.07; /* halfway to pressed: about 1.12x */
-  --hdr-fill-press: 0.1; /* while pressed: about 1.2x */
-  --hdr-tab-hover: 0.05; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
-  --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it */
+  /* Tuned by eye on a MacBook Pro, in two rounds: the fills went 0.01x brighter each time
+     (1.05x, 1.06x, now 1.07x at rest), and the second time the rims (specular highlights)
+     came down by a fifth. */
+  --hdr-fill: 0.048; /* at rest. Over light glass: about 1.07x regular white */
+  --hdr-fill-hover: 0.078; /* halfway to pressed: about 1.14x */
+  --hdr-fill-press: 0.108; /* while pressed: about 1.22x */
+  --hdr-tab-hover: 0.058; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
+  --hdr-rim: 0.6; /* the rim while pressed (was 0.75); hovering is 60% of it */
+  --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
+  --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
+  --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
+  --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
+  --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
+  --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
 }
-.hdr-light { display: none; }
+.hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
   /* contents: the span draws no box itself, so both layers size to the glass around it.
      It still has to inherit the radius, to hand it on: the layers inherit from this span,
      not from the glass, and without it they came out as squares. */
   html[data-hdr="on"] .hdr-light { display: contents; border-radius: inherit; }
+
+  /* ── Diagram nodes (components/transit-planner-diagrams/diagram-kit.tsx) ──
+     The node the flow is on gets a coloured border; on an HDR screen it glows. The ring is the
+     border's colour with the bright image multiplied over it: teal × brighter-than-white gives
+     a brighter teal. Laying the light on normally would wash the teal out toward grey
+     (measured: multiply kept the hue, plain white at 25% turned it grey).
+     📖 Learn: mix-blend-mode multiply, mask-composite */
+  html[data-hdr="on"] .tpd-hdr-ring {
+    display: block;
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    background: var(--ring);
+    isolation: isolate; /* the multiply below blends with this ring only, not the diagram */
+    /* Two masks: the whole box, minus its content box. What's left is the padding: a ring
+       exactly as wide as the border. */
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    opacity: 0;
+  }
+  html[data-hdr="on"] .tpd-hdr-ring[data-lit] { opacity: 1; }
+
+  /* ── A grey disc inside a glowing button (.hdr-disc, e.g. "next case study"'s arrow) ──
+     Light mode: the disc's grey would sit like a hole in the button's light, so it becomes the
+     light too, at the hover strength (a touch brighter than the button around it). */
+  html[data-hdr="on"]:not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
+  html[data-hdr="on"]:not(.dark) .hdr-disc::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/images/hdr/white-1000nits.avif");
+    opacity: var(--hdr-fill-hover);
+    pointer-events: none;
+  }
+
+  /* ── The pointer's hover highlight (components/ipad-cursor.tsx) ──
+     Hovering anything clickable puts a soft shape behind the pointer: grey on ordinary
+     screens. On an HDR screen in light mode it's light instead, multiplied into whatever is
+     under it, so the spot gets brighter in its own colours rather than tinted grey: the cream
+     page goes past white (measured: 61 to 67, with white at 64).
+     Light mode only. In dark mode multiplying leaves black as black, so over anything without
+     a background of its own (like the details bar) the shape vanished and only the letters
+     brightened: the "this is clickable" cue was lost. Dark mode keeps its grey.
+     Three details:
+     - The blend has to be on the cursor itself. It's position: fixed, which seals it off as its
+       own group, so a glowing layer inside it could only blend with the cursor, not the page.
+     - Its strength is a mask, not opacity: the cursor's JS owns opacity for fading in and out.
+       A mask of uniformly part-transparent black keeps that share of the light.
+     - Buttons with their own HDR light still hide the highlight (glows() in the JS).
+     📖 Learn: mix-blend-mode, mask-image, stacking contexts */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"] {
+    background: url("/images/hdr/white-1000nits.avif");
+    mix-blend-mode: multiply;
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+  }
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+  }
+
+  /* ── The pointer dot itself, light mode ──
+     The usual dark-grey dot becomes a dot of light, brighter than the page around it, so on
+     an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
+     It also replaces the dark-grey version used over bright things (data-bright): in light
+     mode the cream page itself counts as bright, and a dot brighter than white still shows up
+     over white. Not in dark mode, where the grey dot already reads as light. */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"] {
+    background: url("/images/hdr/white-1000nits.avif");
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+  }
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
+    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+  }
+
+  /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
+     A copy of the word (from data-text) sits exactly on top of it, painted with the bright
+     image through the letters' shapes (background-clip: text). Dark mode only: there the text
+     is near-white, so a little brighter-than-white light makes it glow; on light mode's dark
+     text it would only turn the letters grey. Keep the opacity below 1: at exactly 1 Chrome
+     drew nothing at all (measured).
+     The word must be an inline-block (page.tsx sets it): an inline box is only as tall as the
+     letters, while the copy is laid out with the full line height, so on a plain inline word
+     the copy sat a few pixels low and showed as a grey shadow.
+     📖 Learn: background-clip: text, attr() in content */
+  html[data-hdr="on"].dark .hdr-text { position: relative; }
+  html[data-hdr="on"].dark .hdr-text::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    white-space: nowrap;
+    background: url("/images/hdr/white-1000nits.avif");
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: var(--hdr-text);
+    pointer-events: none;
+  }
+  /* data-glow="hover" (the header's "Richard Li"): unlit at rest, lit while its link is
+     hovered. Ordinary screens fade the name on hover (.nav-logo below); in dark mode that read
+     as the name getting darker, so on HDR screens the fade is cancelled and it lights instead.
+     Only with a real mouse: after a tap, a touchscreen keeps :hover on. */
+  html[data-hdr="on"].dark .hdr-text[data-glow="hover"]::after { opacity: 0; transition: opacity 200ms ease-out; }
+  @media (hover: hover) {
+    html[data-hdr="on"].dark a:hover > .hdr-text[data-glow="hover"] { opacity: 1; }
+    html[data-hdr="on"].dark a:hover > .hdr-text[data-glow="hover"]::after { opacity: var(--hdr-text-hover); }
+  }
+  html[data-hdr="on"] .tpd-hdr-ring-light {
+    position: absolute;
+    inset: 0;
+    background: url("/images/hdr/white-1000nits.avif"); /* repeated at its own size, never stretched (see below) */
+    mix-blend-mode: multiply;
+    opacity: var(--hdr-node);
+  }
   html[data-hdr="on"] .hdr-light::before,
   html[data-hdr="on"] .hdr-light::after,
   html[data-hdr="on"] .nav-segmented::before,
@@ -623,8 +841,8 @@ html.dark {
     html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab[data-selected]:hover::before { opacity: calc(var(--hdr-fill-hover) - var(--hdr-fill)); }
     /* A much fainter rim than the buttons get: next to the plain white thumb, the same one
        looked too shiny. Dark mode keeps more of it, as there it's the only sign of a hover. */
-    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.15; }
-    html[data-hdr="on"].dark .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.3; }
+    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.12; } /* was 0.15 */
+    html[data-hdr="on"].dark .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.24; } /* was 0.3 */
   }
 
   /* ── Nav magnifier (the glass lens over a pressed tab) ── */
@@ -638,8 +856,15 @@ html.dark {
      everything under it off at regular white. The whole lens is still below the label. */
   html[data-hdr="on"] .nav-segmented .lg-tab-lens::before { z-index: 1; }
   html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::before { opacity: calc(var(--hdr-fill-press) * var(--lg-lift, 0)); }
-  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.15 * var(--lg-lift, 0)); }
+  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.12 * var(--lg-lift, 0)); } /* was 0.15 */
   html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::after { opacity: calc(var(--hdr-rim) * 0.6 * var(--lg-lift, 0)); }
+  /* Dark mode's pressed magnifier: the same light, but multiplied into the lens rather than laid
+     on top. Laid on top, white light turns dark glass a flat grey; multiplied, everything in the
+     lens gets brighter in its own colour (as with the diagram nodes above). */
+  html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::before {
+    mix-blend-mode: multiply;
+    opacity: calc(var(--hdr-lens-dark) * var(--lg-lift, 0));
+  }
 
   /* ── Rim ── */
   html[data-hdr="on"] .hdr-light::after,
@@ -709,6 +934,42 @@ html.dark {
    light mode it gets the soft shadow iOS gives its segmented thumb. */
 html:not(.dark) .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segmented-thumb {
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+}
+
+/* Nav highlight: when no tab is selected (opening a case study from Home),
+   the thumb fades and shrinks a little instead of vanishing, and grows back on
+   the way to a tab page. The header switches the selection a moment after the
+   new page appears so there's a change to animate (components/animated-header.tsx,
+   shownNav). Glisse marks "nothing selected" with data-hidden on the control.
+   - The shrink uses the `scale` property, not `transform`: Glisse writes the
+     thumb's position into its inline transform, and `scale` is a separate
+     property that stacks on top of it instead of replacing it.
+   - Animating the thumb element itself means its pseudo-elements (the
+     specular ring, the HDR light) fade and shrink along with it.
+   - transform-origin: the thumb's box starts under the first tab and its
+     transform slides it over, so shrinking around its own centre (50%) would
+     also pull it towards Home. --nav-thumb-index (set by the header only while
+     it switches) moves the origin to the tab it's on. Unset, it's 0: 50%.
+   - :not([data-lifted]): while you press and drag the thumb, Glisse's own
+     timings apply untouched.
+   📖 Learn: CSS individual transform properties (scale), transform-origin */
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segmented-thumb {
+  transform-origin: calc(50% + var(--nav-thumb-index, 0) * var(--lg-tab-width)) 50%;
+}
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile):not([data-lifted]) .lg-segmented-thumb {
+  transition: opacity 220ms ease-out, scale 220ms ease-out;
+}
+/* Shrunk whenever no tab is selected: [data-hidden] once Glisse has started,
+   :not(:has([data-selected])) before it has (a page with no tab selected, on
+   its very first frame), so the way back in always grows from the same size.
+   📖 Learn: CSS :has() */
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile):is([data-hidden], :not(:has([data-selected]))) .lg-segmented-thumb {
+  scale: 0.85;
+}
+/* Reduce Motion: no shrink, just Glisse's own quick fade */
+@media (prefers-reduced-motion: reduce) {
+  .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):not([data-lifted]) .lg-segmented-thumb { transition: opacity 140ms ease; }
+  .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):is([data-hidden], :not(:has([data-selected]))) .lg-segmented-thumb { scale: none; }
 }
 
 /* Glass that holds text (.spec-surface: the chat sheet and window, the photo

@@ -1,6 +1,7 @@
 "use client"
 import { useMemo } from "react"
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 import { mainProjects } from "@/components/mainProjects"
 // Glisse liquid-glass button (experimental, see components/animated-header.tsx)
 import { Button } from "glisse"
@@ -26,10 +27,14 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
 
   if (!next) return null
 
-  // Detect video sources so we render <video> for .mov/.mp4 and <img> for stills.
-  // 📖 Learn: HTMLVideoElement autoplay requires `muted` + `playsInline` on iOS Safari.
-  const thumbSrc = next.image
-  const isVideo = thumbSrc.endsWith(".mp4") || thumbSrc.endsWith(".mov")
+  // The thumbnail is only 48px, so it's always a still: the project's small `thumb` if it has
+  // one, else its main image. Never a video: the old version autoplayed the project's whole
+  // video here, 19 MB for Transit Planner, just to fill this little square.
+  // A project whose image is a video must have a `thumb`; without one we show the empty grey
+  // square rather than download the video.
+  const thumb = (next as { thumb?: string }).thumb
+  const isVideoFile = /\.(mov|mp4|webm)$/i.test(next.image)
+  const thumbSrc = thumb ?? (isVideoFile ? null : next.image)
 
   return (
     <div style={{ marginTop: 48 }}>
@@ -47,12 +52,13 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
           height: 60,
         }}
       >
-        {/* Arrow circle */}
-        <span style={{
+        {/* Arrow circle. On HDR screens (light mode) its grey turns to light too, so the
+            whole button glows: .hdr-disc in globals.css swaps --disc-bg for the light. */}
+        <span className="hdr-disc" style={{
           width: 32,
           height: 32,
           borderRadius: "50%",
-          background: "var(--surface-hover)",
+          background: "var(--disc-bg, var(--surface-hover))",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -89,24 +95,22 @@ export function RelatedProjects({ currentId }: { currentId: string }) {
             display: "block",
           } as React.CSSProperties}
         >
-          {isVideo ? (
-            <video
-              src={thumbSrc}
-              muted
-              autoPlay
-              loop
-              playsInline
-              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-            />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+          {thumbSrc && (
+            // next/image at 48x48: Vercel sends a copy resized to this size (and twice that for
+            // Retina screens) instead of the original file, which for some projects is a
+            // multi-MB screenshot. loading="lazy": only once the button is near the screen.
+            // 📖 Learn: next/image, srcset and lazy loading
+            <Image
               src={thumbSrc}
               alt={next.title}
+              width={48}
+              height={48}
+              loading="lazy"
               style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
             />
           )}
         </span>
+        <span className="hdr-light" aria-hidden="true" /> {/* brighter-than-white light on HDR screens (globals.css) */}
       </Button>
     </div>
   )
