@@ -536,13 +536,14 @@ html.dark {
    turns the glow off the moment the window moves to an ordinary screen.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
-  /* The fills below are each 0.01x brighter than first picked (1.05x became 1.06x at rest).
-     The rims (specular highlights) were left as they were on purpose. */
-  --hdr-fill: 0.044; /* at rest. Over light glass: about 1.06x regular white, tuned by eye on a MacBook Pro */
-  --hdr-fill-hover: 0.074; /* halfway to pressed: about 1.13x */
-  --hdr-fill-press: 0.104; /* while pressed: about 1.21x */
-  --hdr-tab-hover: 0.054; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
-  --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it. Not raised with the fills */
+  /* Tuned by eye on a MacBook Pro, in two rounds: the fills went 0.01x brighter each time
+     (1.05x, 1.06x, now 1.07x at rest), and the second time the rims (specular highlights)
+     came down by a fifth. */
+  --hdr-fill: 0.048; /* at rest. Over light glass: about 1.07x regular white */
+  --hdr-fill-hover: 0.078; /* halfway to pressed: about 1.14x */
+  --hdr-fill-press: 0.108; /* while pressed: about 1.22x */
+  --hdr-tab-hover: 0.058; /* a hovered nav tab, on top of the nav's own light: close to a hovered button */
+  --hdr-rim: 0.6; /* the rim while pressed (was 0.75); hovering is 60% of it */
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
   --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
@@ -721,8 +722,8 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
     html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab[data-selected]:hover::before { opacity: calc(var(--hdr-fill-hover) - var(--hdr-fill)); }
     /* A much fainter rim than the buttons get: next to the plain white thumb, the same one
        looked too shiny. Dark mode keeps more of it, as there it's the only sign of a hover. */
-    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.15; }
-    html[data-hdr="on"].dark .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.3; }
+    html[data-hdr="on"]:not(.dark) .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.12; } /* was 0.15 */
+    html[data-hdr="on"].dark .nav-segmented:not([data-lifted]) .lg-tab:hover::after { opacity: 0.24; } /* was 0.3 */
   }
 
   /* ── Nav magnifier (the glass lens over a pressed tab) ── */
@@ -736,7 +737,7 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
      everything under it off at regular white. The whole lens is still below the label. */
   html[data-hdr="on"] .nav-segmented .lg-tab-lens::before { z-index: 1; }
   html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::before { opacity: calc(var(--hdr-fill-press) * var(--lg-lift, 0)); }
-  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.15 * var(--lg-lift, 0)); }
+  html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.12 * var(--lg-lift, 0)); } /* was 0.15 */
   html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::after { opacity: calc(var(--hdr-rim) * 0.6 * var(--lg-lift, 0)); }
   /* Dark mode's pressed magnifier: the same light, but multiplied into the lens rather than laid
      on top. Laid on top, white light turns dark glass a flat grey; multiplied, everything in the
