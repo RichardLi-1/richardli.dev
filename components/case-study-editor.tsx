@@ -15,10 +15,12 @@
 // 📖 Learn: immutable updates in React state
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUp, Copy, GripVertical, ImagePlus, MoreHorizontal, Plus, Trash2, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUp, BookmarkPlus, Code, Copy, Film, GripVertical, Heading2, ImagePlus, List, ListOrdered, MonitorPlay, MoreHorizontal, Pilcrow, Plus, Puzzle, Quote, StickyNote, Trash2, Upload, X, type LucideIcon } from "lucide-react"
+// Renamed on import: the editor also uses the browser's own `new Image()` to measure pictures
+import { Image as ImageIcon } from "lucide-react"
 import { CaseStudyView, type EditHooks, type Path } from "@/components/case-study-view"
 import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
-import { BLOCK_TYPES, emptyBlock, isVideoFile, newId, slugify, type Block, type BlockType, type CaseStudy, type Detail, type Img, type Section, type Video } from "@/lib/case-study"
+import { emptyBlock, isVideoFile, newId, slugify, type Block, type BlockType, type CaseStudy, type Detail, type Img, type Section, type Video } from "@/lib/case-study"
 import { toMarkdown } from "@/lib/case-study-markdown"
 
 // ── Small shared pieces ──────────────────────────────────────────────────────
@@ -121,7 +123,7 @@ async function api(body: unknown): Promise<Record<string, unknown> & { error?: s
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, autoStart, onAutoStarted }: {
   value: string
   display: ReactNode
   placeholder: string
@@ -130,15 +132,31 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
   mono?: boolean
   onStart: () => void
   onChange: (value: string) => void
+  autoStart?: boolean // open for typing straight away, with the text selected (a new section's title)
+  onAutoStarted?: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const selectAll = useRef(false) // select the text once the box appears, so typing replaces it
+
+  useEffect(() => {
+    if (!autoStart) return
+    selectAll.current = true
+    setEditing(true)
+    onAutoStarted?.()
+  }, [autoStart]) // eslint-disable-line react-hooks/exhaustive-deps -- only when it's asked for
+
   // Grow with the text, so nothing hides behind a scrollbar
   useEffect(() => {
     const el = ref.current
     if (!el) return
     el.style.height = "auto"
     el.style.height = `${el.scrollHeight}px`
+    if (selectAll.current) {
+      selectAll.current = false
+      el.select()
+      el.scrollIntoView({ block: "center", behavior: "smooth" }) // a new section may be far down the page
+    }
   }, [editing, value])
 
   const start = () => {
@@ -274,8 +292,41 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
     useSrc(src, file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "))
   }
 
+  // A file dragged from Finder onto this picture replaces it (uploaded first, like Upload)
+  const [fileOver, setFileOver] = useState(false)
+  const onFileDrop = (e: React.DragEvent) => {
+    if (!hasFiles(e.dataTransfer)) return
+    e.preventDefault()
+    e.stopPropagation() // handled here: the block around it mustn't also add it as a new block
+    setFileOver(false)
+    const file = e.dataTransfer.files[0]
+    if (!file) return
+    if (file.type.startsWith("video/") && !allowsVideo) return setProblem("Only an image can go here")
+    upload(file)
+  }
+
   return (
-    <div className="group/media relative">
+    <div
+      className="group/media relative rounded-xl"
+      data-media-drop
+      onDragOver={(e) => {
+        if (!hasFiles(e.dataTransfer)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = "copy"
+        setFileOver(true)
+      }}
+      onDragLeave={(e) => {
+        // dragleave also fires when moving onto a child, so only count really leaving the picture
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileOver(false)
+      }}
+      onDrop={onFileDrop}
+      style={fileOver ? { outline: "2px dashed var(--text-3)", outlineOffset: 4 } : undefined}
+    >
+      {fileOver && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl text-sm" style={{ background: "rgb(0 0 0 / 0.45)", color: "#fff" }}>
+          Drop to replace
+        </div>
+      )}
       {display ?? (
         <div className={`flex w-full items-center justify-center rounded-lg border border-dashed text-sm ${kind === "icon" ? "h-12 w-12" : "aspect-[16/7]"}`} style={{ borderColor: "var(--text-4)", color: "var(--text-3)" }}>
           {kind === "icon" ? "" : `No ${kind} yet`}
@@ -329,21 +380,84 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
 
 // ── Adding blocks ────────────────────────────────────────────────────────────
 
-function AddBlockMenu({ onAdd, label }: { onAdd: (type: BlockType) => void; label?: string }) {
+/** What the add menu can add: a block, or a new section (which isn't a block: it's a big heading that starts a new entry in the left table of contents). */
+type AddChoice = { kind: "block"; type: BlockType; ordered?: boolean } | { kind: "section" }
+
+const ADD_CHOICES: { choice: AddChoice; label: string; hint: string; Icon: LucideIcon }[] = [
+  { choice: { kind: "block", type: "paragraph" }, label: "Paragraph", hint: "Text. **bold** and [links](…) work", Icon: Pilcrow },
+  { choice: { kind: "block", type: "subheading" }, label: "Subheading", hint: "A smaller heading inside this section", Icon: Heading2 },
+  { choice: { kind: "section" }, label: "New section", hint: "A big heading, listed in the left table of contents", Icon: BookmarkPlus },
+  { choice: { kind: "block", type: "image" }, label: "Image", hint: "Or drop image files onto the page", Icon: ImageIcon },
+  { choice: { kind: "block", type: "video" }, label: "Video", hint: "A looping video file", Icon: Film },
+  { choice: { kind: "block", type: "embed" }, label: "YouTube", hint: "A YouTube or Vimeo player", Icon: MonitorPlay },
+  { choice: { kind: "block", type: "list" }, label: "Bulleted list", hint: "One item per line", Icon: List },
+  { choice: { kind: "block", type: "list", ordered: true }, label: "Numbered list", hint: "1, 2, 3, one item per line", Icon: ListOrdered },
+  { choice: { kind: "block", type: "quote" }, label: "Quote", hint: "With who said it", Icon: Quote },
+  { choice: { kind: "block", type: "code" }, label: "Code", hint: "With syntax colours", Icon: Code },
+  { choice: { kind: "block", type: "note" }, label: "Note", hint: "A quieter line, e.g. \"More coming soon\"", Icon: StickyNote },
+  { choice: { kind: "block", type: "custom" }, label: "Custom", hint: "A hand-coded piece, like an animation", Icon: Puzzle },
+]
+
+/**
+ * A "+" button and the menu it opens. `look` picks the button: a small icon (beside a block),
+ * a labelled chip (end of a section), or a round one (on the line between two blocks).
+ */
+function AddMenu({ onAdd, look, title }: { onAdd: (choice: AddChoice) => void; look: "icon" | "chip" | "round"; title: string }) {
   const [open, setOpen] = useState(false)
+  // Escape closes the menu, as it would any menu
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open])
+  const button =
+    look === "chip" ? chip
+    : look === "round" ? "inline-flex h-5 w-5 items-center justify-center rounded-full border bg-[var(--bg)] text-[var(--text-2)] border-[var(--text-4)] hover:text-[var(--text)] shadow-sm"
+    : iconButton
   return (
     <span className="relative inline-block">
-      <button className={label ? chip : iconButton} onClick={() => setOpen((o) => !o)} aria-label="Add a block" title="Add a block below">
-        <Plus className="h-3.5 w-3.5" />{label}
+      <button className={button} onClick={() => setOpen((o) => !o)} aria-label={title} aria-expanded={open} title={title}>
+        <Plus className="h-3.5 w-3.5" />{look === "chip" && "Add a block or section"}
       </button>
       {open && (
-        <span className="absolute left-0 top-full z-30 mt-1 grid w-44 rounded-lg border p-1 shadow-lg" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }} onMouseLeave={() => setOpen(false)}>
-          {BLOCK_TYPES.map(({ type, label: name }) => (
-            <button key={type} className="rounded px-2 py-1 text-left text-sm hover:bg-[var(--surface-hover)]" style={{ color: "var(--text-2)" }} onClick={() => { setOpen(false); onAdd(type) }}>{name}</button>
+        <span
+          className="absolute left-0 top-full z-40 mt-1 grid max-h-[60vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg"
+          style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}
+          onMouseLeave={() => setOpen(false)}
+        >
+          {ADD_CHOICES.map(({ choice, label, hint, Icon }) => (
+            <button
+              key={label}
+              className="flex items-start gap-2.5 rounded px-2 py-1.5 text-left hover:bg-[var(--surface-hover)]"
+              onClick={() => { setOpen(false); onAdd(choice) }}
+            >
+              <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--text-3)" }} />
+              <span>
+                <span className="block text-sm" style={{ color: "var(--text)" }}>{label}</span>
+                <span className="block text-xs" style={{ color: "var(--text-3)" }}>{hint}</span>
+              </span>
+            </button>
           ))}
         </span>
       )}
     </span>
+  )
+}
+
+/**
+ * The thin strip above each block: hover it and a line with a round "+" appears, to add
+ * something exactly there. It sits in the 16px margin between blocks (absolute, 12px tall,
+ * pulled up 14px), so it doesn't change the page's spacing or cover the text around it.
+ */
+function InsertGap({ onAdd }: { onAdd: (choice: AddChoice) => void }) {
+  return (
+    <div className="group/gap absolute inset-x-0 -top-3.5 z-20 flex h-3 items-center">
+      <div className={`flex w-full items-center gap-2 ${showOnGapHover}`}>
+        <AddMenu look="round" title="Add a block or section here" onAdd={onAdd} />
+        <div className="h-px flex-1" style={{ background: "var(--text-4)" }} />
+      </div>
+    </div>
   )
 }
 
@@ -358,6 +472,9 @@ type DragItem = { kind: "block"; section: number; index: number } | { kind: "sec
 type DropSpot = DragItem
 
 const sameSpot = (a: DropSpot | null, b: DropSpot) => !!a && a.kind === b.kind && a.index === b.index && (a.kind === "section" || (b.kind === "block" && a.section === b.section))
+
+/** True while what's being dragged is files from outside the page, e.g. photos from Finder. */
+const hasFiles = (data: DataTransfer | null) => !!data && Array.from(data.types).includes("Files")
 
 function DropLine({ show }: { show: boolean }) {
   return <div className="h-0.5 rounded-full" style={{ background: "var(--text)", opacity: show ? 0.6 : 0 }} />
@@ -376,6 +493,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   const [drop, setDrop] = useState<DropSpot | null>(null)
   const dragRef = useRef<DragItem | null>(null)
   const dropRef = useRef<DropSpot | null>(null)
+  const [autoEdit, setAutoEdit] = useState<string | null>(null) // a text to open ready to type, e.g. "sections.3.title"
+  const [uploading, setUploading] = useState("") // "Uploading photo.jpg…" while dropped files upload
   const history = useRef<CaseStudy[]>([]) // earlier versions, for undo
   const [undoCount, setUndoCount] = useState(0) // only so the Undo button redraws
 
@@ -413,7 +532,69 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         return s
       })
     })
-  const addBlock = (section: number, at: number, type: BlockType) => setBlocks(section, (all) => [...all.slice(0, at), emptyBlock(type), ...all.slice(at)])
+
+  /**
+   * Starts a new section at a spot. Like typing "## " in the middle of a Markdown file: the
+   * blocks below the spot move into the new section, so nothing on the page jumps around.
+   * At the very top of a section there's nothing above to keep, so it goes in front instead,
+   * and `section` past the last one adds it at the end. Its title opens ready to type over.
+   */
+  const addSection = (section: number, at: number) => {
+    const all = study.sections
+    let id = "new-section"
+    for (let n = 2; all.some((s) => s.id === id); n++) id = `new-section-${n}`
+    const fresh = (blocks: Block[]): Section => ({ id, title: "New section", blocks: blocks.length ? blocks : [emptyBlock("paragraph")] })
+    let next: Section[]
+    let index: number
+    if (section >= all.length) {
+      next = [...all, fresh([])]
+      index = all.length
+    } else if (at <= 0) {
+      next = [...all.slice(0, section), fresh([]), ...all.slice(section)]
+      index = section
+    } else {
+      const current = all[section]
+      next = [...all.slice(0, section), { ...current, blocks: current.blocks.slice(0, at) }, fresh(current.blocks.slice(at)), ...all.slice(section + 1)]
+      index = section + 1
+    }
+    setSections(() => next)
+    setAutoEdit(`sections.${index}.title`)
+  }
+
+  /** Adds what the add menu picked, at a spot in a section. */
+  const addAt = (section: number, at: number, choice: AddChoice) => {
+    if (choice.kind === "section") return addSection(section, at)
+    const block = emptyBlock(choice.type)
+    const added = block.type === "list" && choice.ordered ? { ...block, ordered: true } : block
+    setBlocks(section, (all) => [...all.slice(0, at), added, ...all.slice(at)])
+  }
+
+  /**
+   * Files dropped from Finder between blocks: uploads them one by one (in the order dropped),
+   * then adds an image or video block for each at the spot. Other kinds of file are skipped.
+   */
+  const addFiles = async (files: File[], section: number, at: number) => {
+    const usable = files.filter((f) => /^(image\/(png|jpeg|webp|gif|avif)|video\/(mp4|quicktime|webm))$/.test(f.type))
+    if (!usable.length) return setProblem("Only PNG, JPEG, WebP, GIF, AVIF images and MP4, MOV, WebM videos can be added")
+    setProblem("")
+    const blocks: Block[] = []
+    for (const [n, file] of usable.entries()) {
+      setUploading(`Uploading ${file.name}${usable.length > 1 ? ` (${n + 1} of ${usable.length})` : ""}…`)
+      const { src, error } = await uploadFile(study.id, file)
+      if (error || !src) {
+        setProblem(`${file.name}: ${error ?? "upload failed"}`)
+        continue
+      }
+      const words = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ") // "team-photo.jpg" → "team photo", a starting description
+      blocks.push(
+        isVideoFile(src)
+          ? { id: newId(), type: "video", video: { src, label: words } }
+          : { id: newId(), type: "image", image: { src, alt: words, ...(await measure(src)) } },
+      )
+    }
+    setUploading("")
+    if (blocks.length) setBlocks(section, (all) => [...all.slice(0, at), ...blocks, ...all.slice(at)])
+  }
 
   // ── Autosave the draft a moment after each change ──
   const firstRun = useRef(true)
@@ -448,6 +629,51 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   }, [study, undo])
 
   // ── Drag handlers ──
+  /** Moves the drop line to a spot (or hides it), redrawing only when the spot really changes. */
+  const setSpot = (next: DropSpot | null) => {
+    const same = next === null ? dropRef.current === null : sameSpot(dropRef.current, next)
+    if (same) return
+    dropRef.current = next
+    setDrop(next)
+  }
+
+  // Files dragged in from Finder. Without this, letting go anywhere that isn't a drop spot
+  // makes the browser open the file itself, leaving the editor. These listeners sit on the
+  // window, and the ones passed `true` run in the capture phase: before anything on the
+  // page, so they see every file drag first. They mark it "can't drop here" (dropEffect
+  // "none"); a real drop spot below then switches it to "copy". The bubble-phase listener
+  // runs last, so if nothing switched it, the pointer isn't over a spot: hide the line.
+  // 📖 Learn: event capture vs bubbling, DataTransfer.dropEffect
+  useEffect(() => {
+    const onOverFirst = (e: DragEvent) => {
+      if (!hasFiles(e.dataTransfer)) return
+      e.preventDefault()
+      e.dataTransfer!.dropEffect = "none"
+    }
+    const onOverLast = (e: DragEvent) => {
+      if (hasFiles(e.dataTransfer) && e.dataTransfer!.dropEffect === "none") setSpot(null)
+    }
+    const onDropFirst = (e: DragEvent) => {
+      if (!hasFiles(e.dataTransfer)) return
+      e.preventDefault()
+      setTimeout(() => setSpot(null), 0) // after the drop spot itself has used the spot
+    }
+    const onLeave = (e: DragEvent) => {
+      const outside = e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight
+      if (hasFiles(e.dataTransfer) && outside) setSpot(null) // dragged back out of the window
+    }
+    window.addEventListener("dragover", onOverFirst, true)
+    window.addEventListener("dragover", onOverLast)
+    window.addEventListener("drop", onDropFirst, true)
+    window.addEventListener("dragleave", onLeave, true)
+    return () => {
+      window.removeEventListener("dragover", onOverFirst, true)
+      window.removeEventListener("dragover", onOverLast)
+      window.removeEventListener("drop", onDropFirst, true)
+      window.removeEventListener("dragleave", onLeave, true)
+    }
+  }, [])
+
   const dragProps = (item: DragItem) => ({
     draggable: true,
     onDragStart: (e: React.DragEvent) => {
@@ -464,21 +690,31 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   })
   const dropProps = (spot: (after: boolean) => DropSpot, accepts: DragItem["kind"]) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (dragRef.current?.kind !== accepts) return
+      // Files from Finder land between blocks, just like a moved block does
+      const files = accepts === "block" && hasFiles(e.dataTransfer)
+      if (!files && dragRef.current?.kind !== accepts) return
       e.preventDefault() // "a drop is allowed here"
-      e.stopPropagation()
-      const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
-      const next = spot(e.clientY > box.top + box.height / 2)
-      if (!sameSpot(dropRef.current, next)) {
-        dropRef.current = next
-        setDrop(next)
+      if (files) {
+        // No stopPropagation for files: the window's last check above needs to see this
+        e.dataTransfer.dropEffect = "copy"
+        // Over a picture, the picture takes the file and replaces itself: no line
+        if ((e.target as HTMLElement).closest("[data-media-drop]")) return setSpot(null)
+      } else {
+        e.stopPropagation()
       }
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      setSpot(spot(e.clientY > box.top + box.height / 2))
     },
     onDrop: (e: React.DragEvent) => {
       e.preventDefault()
       e.stopPropagation()
       const item = dragRef.current
       const at = dropRef.current
+      if (hasFiles(e.dataTransfer)) {
+        if (at?.kind === "block") addFiles([...e.dataTransfer.files], at.section, at.index)
+        setSpot(null)
+        return
+      }
       if (item?.kind === "section" && at?.kind === "section") setSections((all) => reorder(all, item.index, at.index))
       if (item?.kind === "block" && at?.kind === "block") moveBlock(item, at)
       dragRef.current = dropRef.current = null
@@ -509,6 +745,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           mono={last === "code"}
           onStart={remember}
           onChange={(v) => change((s) => setAt(s, path, isList ? v.split("\n") : v), false)}
+          autoStart={path.join(".") === autoEdit}
+          onAutoStarted={() => setAutoEdit(null)}
         />
       )
     },
@@ -530,14 +768,17 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
       const block = study.sections[section].blocks[index]
       const count = study.sections[section].blocks.length
       return (
-        <div {...dropProps((after) => ({ kind: "block", section, index: after ? index + 1 : index }), "block")}>
-          <DropLine show={drag?.kind === "block" && sameSpot(drop, { kind: "block", section, index })} />
+        <div className="relative" {...dropProps((after) => ({ kind: "block", section, index: after ? index + 1 : index }), "block")}>
+          {/* The hover line with a "+" in the gap above this block (hidden while dragging) */}
+          {!drag && <InsertGap onAdd={(choice) => addAt(section, index, choice)} />}
+          {/* The drop line shows for a moved block and for files from Finder alike */}
+          <DropLine show={sameSpot(drop, { kind: "block", section, index })} />
           <div className="group/block relative" style={{ opacity: drag?.kind === "block" && drag.section === section && drag.index === index ? 0.35 : 1 }}>
             {/* Left margin: "add below" and the drag handle */}
             {/* right-full + pr-4: the box reaches right up to the block's edge (the padding is
                 the visible gap), so the pointer never leaves the block on its way across */}
             <div className={`absolute right-full top-0 flex items-center pr-4 ${showOnBlockHover}`}>
-              <AddBlockMenu onAdd={(type) => addBlock(section, index + 1, type)} />
+              <AddMenu look="icon" title="Add a block or section below" onAdd={(choice) => addAt(section, index + 1, choice)} />
               <span className="inline-flex cursor-grab p-1" title="Drag to move" style={{ color: "var(--text-4)" }} {...dragProps({ kind: "block", section, index })}><GripVertical className="h-4 w-4" /></span>
             </div>
             {/* Right margin: move, duplicate, options, delete */}
@@ -559,7 +800,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
       const top = index === 0 ? "top-0" : "top-8" // later headings have a top margin
       return (
         <div {...dropProps((after) => ({ kind: "section", index: after ? index + 1 : index }), "section")}>
-          <DropLine show={drag?.kind === "section" && sameSpot(drop, { kind: "section", index })} />
+          <DropLine show={sameSpot(drop, { kind: "section", index })} />
           <div className="group/section relative" style={{ opacity: drag?.kind === "section" && drag.index === index ? 0.35 : 1 }}>
             <div className={`absolute right-full ${top} pr-2 ${showOnSectionHover}`}>
               <span className="inline-flex cursor-grab p-1" title="Drag to move the whole section" style={{ color: "var(--text-3)" }} {...dragProps({ kind: "section", index })}><GripVertical className="h-5 w-5" /></span>
@@ -579,27 +820,24 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
       const end = study.sections[index].blocks.length
       return (
         <div className="mt-2 mb-6" {...dropProps(() => ({ kind: "block", section: index, index: end }), "block")}>
-          <DropLine show={drag?.kind === "block" && sameSpot(drop, { kind: "block", section: index, index: end })} />
-          <AddBlockMenu label="Add" onAdd={(type) => addBlock(index, end, type)} />
+          <DropLine show={sameSpot(drop, { kind: "block", section: index, index: end })} />
+          <AddMenu look="chip" title="Add a block or section at the end of this section" onAdd={(choice) => addAt(index, end, choice)} />
         </div>
       )
     },
     afterSections: () => (
       <div {...dropProps(() => ({ kind: "section", index: study.sections.length }), "section")}>
-        <DropLine show={drag?.kind === "section" && sameSpot(drop, { kind: "section", index: study.sections.length })} />
-        <button
-          className={`${chip} mt-4`}
-          onClick={() =>
-            setSections((all) => {
-              let id = "new-section"
-              for (let n = 2; all.some((s) => s.id === id); n++) id = `new-section-${n}`
-              return [...all, { id, title: "New section", blocks: [emptyBlock("paragraph")] }]
-            })
-          }
-        >
+        <DropLine show={sameSpot(drop, { kind: "section", index: study.sections.length })} />
+        <button className={`${chip} mt-4`} onClick={() => addSection(study.sections.length, 0)}>
           <Plus className="h-3.5 w-3.5" />Add a section
         </button>
       </div>
+    ),
+    // Under the left table of contents, where sections are listed: adds one at the end
+    navEnd: () => (
+      <button className={chip} onClick={() => addSection(study.sections.length, 0)} title="Adds a section at the end; it shows up in this list">
+        <Plus className="h-3.5 w-3.5" />Add section
+      </button>
     ),
     details: () => <DetailsEditor details={study.details ?? []} onStart={remember} onChange={(details, undoable) => change((s) => ({ ...s, details }), undoable)} />,
   }
@@ -622,7 +860,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   }
 
   const status =
-    problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't save"}</span>
+    uploading ? uploading
+    : problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't save"}</span>
     : saveState === "saving" ? "Saving draft…"
     : !unpublished ? "Published"
     : published === null ? "Draft, never published"

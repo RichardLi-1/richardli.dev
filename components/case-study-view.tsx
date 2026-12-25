@@ -11,7 +11,7 @@
 // Editing: the editor passes `edit`, a set of functions that wrap each piece of the page
 // (a text, an image, a block…) in its editing controls. Without it, nothing is editable and
 // none of the editor's code is downloaded: visitors only ever get this file.
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
 import ReactMarkdown, { type Components } from "react-markdown"
 import { ArrowUpRight, ExternalLink, Github, X } from "lucide-react"
@@ -50,6 +50,8 @@ export interface EditHooks {
   /** The "add a block" row at the end of a section, and "add a section" after the last. */
   sectionEnd(index: number): ReactNode
   afterSections(): ReactNode
+  /** Under the left table of contents: a button to add a section. */
+  navEnd(): ReactNode
   /** The details, as an editable list of labels and lines. */
   details(): ReactNode
 }
@@ -310,9 +312,16 @@ export function CaseStudyView({ study, edit }: { study: CaseStudy; edit?: EditHo
   const right = split === -1 ? [] : details.slice(split)
   const hasBanner = !!(study.heroCustom || study.hero?.src)
 
+  // The side nav's list, rebuilt only when a section's anchor or title really changes. In the
+  // editor every keystroke redraws the page, and a brand-new array each time would make the
+  // nav think its sections changed and replay its opening animation on every edit.
+  // 📖 Learn: useMemo, and why React compares arrays by identity, not contents
+  const navKey = study.sections.map((s) => `${s.id}=${s.title}`).join("|")
+  const navSections = useMemo(() => study.sections.map((s) => ({ id: s.id, label: s.title })), [navKey]) // eslint-disable-line react-hooks/exhaustive-deps -- navKey stands in for the sections
+
   return (
     <AnimatedPage>
-      {!isPanel && <CaseStudyNav sections={study.sections.map((s) => ({ id: s.id, label: s.title }))} />}
+      {!isPanel && <CaseStudyNav sections={navSections} footer={edit?.navEnd()} />}
       {isPanel && (
         <div style={{ position: "fixed", top: 16, right: 16, display: "flex", gap: 6, zIndex: 50 }}>
           <Button icon={<ArrowUpRight className="w-4 h-4" />} onClick={() => window.parent.postMessage({ type: "panel-action", action: "open" }, "*")} aria-label="Open in full page" />
