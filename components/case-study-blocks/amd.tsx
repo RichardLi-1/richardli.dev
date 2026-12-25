@@ -163,8 +163,9 @@ function AmdNdaNotice() {
   // opens the first section instead: still before any of the write-up.
   return (
     <div
-      // mb-4 matches the gap the shared layout leaves under a paragraph
-      className="squircle rounded-xl p-5 mb-4"
+      // mb-4 matches the gap the shared layout leaves under a paragraph.
+      // w-fit: as wide as its one sentence, not the whole column; py-3 keeps it short.
+      className="squircle rounded-xl w-fit px-4 py-3 mb-4"
       style={{ background: "var(--surface)", border: "1px solid var(--border-2)", borderRadius: 16 }}
     >
       {/* items-center, not a margin nudge: keeps the icon and text centred
@@ -172,7 +173,7 @@ function AmdNdaNotice() {
       <div className="flex items-center gap-3">
         <span
           className="flex shrink-0 items-center justify-center rounded-full"
-          style={{ width: 32, height: 32, background: "var(--surface-hover)", color: "var(--text-2)" }}
+          style={{ width: 28, height: 28, background: "var(--surface-hover)", color: "var(--text-2)" }}
         >
           <Lock className="w-4 h-4" />
         </span>
