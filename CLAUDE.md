@@ -215,9 +215,10 @@ EMAIL_PASS=...          # Outlook SMTP password
 | `/writing` | `app/writing/page.tsx` (list), `app/writing/[slug]/page.tsx` (post from `content/writing/<slug>.md`) |
 
 ### /writing is people-only
-Not linked from anywhere on the site (the hidden link at the bottom of `/experiments` was removed 2026-11-25); reached only by typing the URL. Never add writing posts to the chatbot (`lib/chunks.json`, `SITE_PAGES`, system prompt), the sitemap or `llms.txt`. Bots are kept out by `app/robots.ts` (Disallow), `middleware.ts` (404 for bot user-agents), and `app/writing/layout.tsx` (noindex + `data-agent-ignore`).
+Not linked from anywhere on the site (the hidden link at the bottom of `/experiments` was removed 2026-11-25); reached only by typing the URL. Never add writing posts to the chatbot (`SITE_PAGES`, system prompt), the sitemap or `llms.txt`. Bots are kept out by `app/robots.ts` (Disallow), `middleware.ts` (404 for bot user-agents), and `app/writing/layout.tsx` (noindex + `data-agent-ignore`).
 
 ## Coding Conventions
+- Server code must never swallow an error. If a `catch` keeps the request going (returns empty results, a fallback, a default), it must also send the Discord alert (`sendAlert` in `lib/alert.ts`, webhook in the `DISCORD_ALERT_WEBHOOK_URL` env var), not just `console.error`. That includes a `fetch` that "succeeds" with a bad status: check `res.ok`. The chat log's Discord webhook was deleted and every chat silently failed with 404, because the browser posted to it directly and only the visitor's console saw the error. The chatbot's RAG search failed silently for two months (Oct to Dec 2026) because `lib/retrieve.ts` caught its own error and returned no results; nobody reads Vercel's logs. (RAG was then removed: the chatbot answers from its system prompt.)
 - Prefer editing existing files over creating new ones
 - Use CSS vars (`var(--text-2)`) over hardcoded colors
 - Use `cn()` from `lib/utils.ts` for conditional Tailwind classes
