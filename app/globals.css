@@ -547,10 +547,9 @@ html.dark {
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
   --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
-  --hdr-hover-glow: 0.1; /* the pointer's hover highlight, multiplied in: the page under it ends up just past white */
+  --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
   --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
 }
-html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer glows; the dark background stays dark */ }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
   /* contents: the span draws no box itself, so both layers size to the glass around it.
@@ -596,10 +595,12 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
 
   /* ── The pointer's hover highlight (components/ipad-cursor.tsx) ──
      Hovering anything clickable puts a soft shape behind the pointer: grey on ordinary
-     screens. On an HDR screen it's light instead, multiplied into whatever is under it, so the
-     spot gets brighter in its own colours rather than tinted grey: light mode's cream goes
-     past white, and in dark mode the light text under it glows while the background stays
-     dark (measured: cream 61 to 67, text 58 to 67, black stays 0, with white at 64).
+     screens. On an HDR screen in light mode it's light instead, multiplied into whatever is
+     under it, so the spot gets brighter in its own colours rather than tinted grey: the cream
+     page goes past white (measured: 61 to 67, with white at 64).
+     Light mode only. In dark mode multiplying leaves black as black, so over anything without
+     a background of its own (like the details bar) the shape vanished and only the letters
+     brightened: the "this is clickable" cue was lost. Dark mode keeps its grey.
      Three details:
      - The blend has to be on the cursor itself. It's position: fixed, which seals it off as its
        own group, so a glowing layer inside it could only blend with the cursor, not the page.
@@ -607,13 +608,13 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
        A mask of uniformly part-transparent black keeps that share of the light.
      - Buttons with their own HDR light still hide the highlight (glows() in the JS).
      📖 Learn: mix-blend-mode, mask-image, stacking contexts */
-  html[data-hdr="on"] .ipad-cursor[data-mode="highlight"] {
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"] {
     background: url("/images/hdr/white-1000nits.avif");
     mix-blend-mode: multiply;
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
   }
-  html[data-hdr="on"] .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
   }
@@ -621,14 +622,15 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
   /* ── The pointer dot itself, light mode ──
      The usual dark-grey dot becomes a dot of light, brighter than the page around it, so on
      an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
-     Not over bright photos and videos (data-bright): a light dot would vanish there, so it
-     stays dark grey. Not in dark mode, where the grey dot already reads as light. */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"]:not([data-bright="true"]) {
+     It also replaces the dark-grey version used over bright things (data-bright): in light
+     mode the cream page itself counts as bright, and a dot brighter than white still shows up
+     over white. Not in dark mode, where the grey dot already reads as light. */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"] {
     background: url("/images/hdr/white-1000nits.avif");
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"]:not([data-bright="true"]) {
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
   }
