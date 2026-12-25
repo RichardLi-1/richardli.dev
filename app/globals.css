@@ -545,6 +545,7 @@ html.dark {
   --hdr-rim: 0.75; /* the rim while pressed; hovering is 60% of it. Not raised with the fills */
   --hdr-node: 0.5; /* a lit diagram node's border: about 1.5x as bright, in its own colour */
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
+  --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -693,6 +694,13 @@ html.dark {
   html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::before { opacity: calc(var(--hdr-fill-press) * var(--lg-lift, 0)); }
   html[data-hdr="on"]:not(.dark) .nav-segmented .lg-tab-lens::after { opacity: calc(0.15 * var(--lg-lift, 0)); }
   html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::after { opacity: calc(var(--hdr-rim) * 0.6 * var(--lg-lift, 0)); }
+  /* Dark mode's pressed magnifier: the same light, but multiplied into the lens rather than laid
+     on top. Laid on top, white light turns dark glass a flat grey; multiplied, everything in the
+     lens gets brighter in its own colour (as with the diagram nodes above). */
+  html[data-hdr="on"].dark .nav-segmented .lg-tab-lens::before {
+    mix-blend-mode: multiply;
+    opacity: calc(var(--hdr-lens-dark) * var(--lg-lift, 0));
+  }
 
   /* ── Rim ── */
   html[data-hdr="on"] .hdr-light::after,
