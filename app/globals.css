@@ -548,6 +548,7 @@ html.dark {
   --hdr-text: 0.08; /* a glowing word (.hdr-text), dark mode: about 1.2x its colour */
   --hdr-lens-dark: 0.4; /* dark mode's pressed nav magnifier, multiplied in: about 1.4x */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight, multiplied in: the page under it ends up just past white */
+  --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
 }
 html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer glows; the dark background stays dark */ }
 .hdr-light, .tpd-hdr-ring { display: none; }
@@ -615,6 +616,21 @@ html.dark { --hdr-hover-glow: 0.15; /* dark mode: light text under the pointer g
   html[data-hdr="on"] .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+  }
+
+  /* ── The pointer dot itself, light mode ──
+     The usual dark-grey dot becomes a dot of light, brighter than the page around it, so on
+     an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
+     Not over bright photos and videos (data-bright): a light dot would vanish there, so it
+     stays dark grey. Not in dark mode, where the grey dot already reads as light. */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"]:not([data-bright="true"]) {
+    background: url("/images/hdr/white-1000nits.avif");
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+  }
+  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"]:not([data-bright="true"]) {
+    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
   }
 
   /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
