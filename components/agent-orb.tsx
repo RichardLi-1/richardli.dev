@@ -183,6 +183,12 @@ function highlight(el: HTMLElement) {
   ring.style.borderRadius = `${radius + pad}px`
   // Measured every frame, not once, so the ring stays on `el` if the visitor scrolls
   const follow = () => {
+    // The page changed under it (the visitor clicked away): `el` is gone, and its
+    // box would read as 0×0 in the top-left corner, so drop the ring now
+    if (!el.isConnected) {
+      ring.remove()
+      return
+    }
     const rect = boxOf(el)
     Object.assign(ring.style, {
       left: `${rect.left - pad}px`,
