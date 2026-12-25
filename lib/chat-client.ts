@@ -7,6 +7,14 @@ import { getMessages, setMessages, type ChatMessage } from "@/lib/chat-store"
 // The [Q: ...] follow-up question Claude appends to every reply
 export const Q_PATTERN = /\[Q:\s*(.+?)\][\s\n]*$/
 
+// A "(site record: you scrolled to …)" note copied into the reply text. The server
+// writes these notes into the history so the bot remembers what it did (see
+// describeActions in app/api/chat/route.ts); now and then the bot writes one itself
+// instead of calling a tool. Never show it. "(\)|$)" also catches a half-streamed one.
+// 📖 Learn: regex alternation and the $ anchor
+const SITE_RECORD_PATTERN = /\s*\(site record:[^)]*(\)|$)/g
+const withoutSiteRecords = (text: string) => text.replace(SITE_RECORD_PATTERN, "")
+
 export interface TurnResult {
   content: string // reply text, [Q: ...] removed
   followUp: string | null
@@ -22,15 +30,19 @@ const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
  *
  * agent: also send what's on screen and allow actions (agent mode).
  * hidden: the message comes from the site, not the visitor (tour "carry on").
+ * signal: lets the caller cancel a reply that's no longer wanted (skipping a tour stop).
+ * 📖 Learn: AbortController
  */
 export async function runChatTurn({
   text,
   agent = false,
   hidden = false,
+  signal,
 }: {
   text: string
   agent?: boolean
   hidden?: boolean
+  signal?: AbortSignal
 }): Promise<TurnResult | null> {
   const userMessage: ChatMessage = { id: newId(), role: "user", content: text, ...(hidden ? { hidden } : {}) }
   const history = [...getMessages(), userMessage]
@@ -38,6 +50,7 @@ export async function runChatTurn({
 
   const response = await fetch("/api/chat", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       // The server only needs these fields (not id/hidden)
@@ -51,8 +64,12 @@ export async function runChatTurn({
     setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ...patch } : m)))
 
   if (!response.ok || !response.body) {
-    const errText = await response.text().catch(() => "")
-    setMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: errText || "something went wrong" }])
+    // A 429 (rate limit) sends a plain-text line written to be shown to the visitor.
+    // Other errors (a 500 sends JSON like {"error":"..."}) get a friendly line
+    // instead: the raw JSON used to appear in the chat and the Drive bubble.
+    const errText = response.status === 429 ? await response.text().catch(() => "") : ""
+    const shown = errText || "something broke on my end. try again in a minute?"
+    setMessages((prev) => [...prev, { id: assistantId, role: "assistant", content: shown }])
     return null
   }
 
@@ -69,7 +86,12 @@ export async function runChatTurn({
   const actions: AgentAction[] = []
 
   while (true) {
-    const { done, value } = await reader.read()
+    const { done, value } = await reader.read().catch((err) => {
+      // Cancelled or cut off before any text arrived: remove the empty reply. The API
+      // rejects empty messages, so leaving it would break every later question.
+      if (!content) setMessages((prev) => prev.filter((m) => m.id !== assistantId))
+      throw err
+    })
     if (done) break
     // { stream: true } keeps multi-byte characters intact across chunk boundaries
     const chunk = decoder.decode(value, { stream: true })
@@ -90,12 +112,14 @@ export async function runChatTurn({
         }
       }
     }
-    update({ content })
+    update({ content: withoutSiteRecords(content) })
   }
 
-  const match = content.match(Q_PATTERN)
+  // Site records first: one written after the [Q: ...] would stop Q_PATTERN (anchored to the end) from matching
+  const visible = withoutSiteRecords(content)
+  const match = visible.match(Q_PATTERN)
   const followUp = match ? match[1].trim() : null
-  const cleanContent = content.replace(Q_PATTERN, "").trimEnd()
+  const cleanContent = visible.replace(Q_PATTERN, "").trimEnd()
   update({ content: cleanContent, ...(actions.length ? { actions } : {}) })
   return { content: cleanContent, followUp, actions }
 }

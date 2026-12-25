@@ -193,15 +193,18 @@ function cleanPageMap(raw: unknown): PageMap | null {
   }
 }
 
-/** A tool whose single input must be one of `values`. */
+/** A tool whose single input should be one of `values`. */
 function enumTool(name: string, description: string, field: string, values: string[]): Anthropic.Tool {
   return {
     name,
     description,
-    // strict: the API guarantees the input matches the schema, so the model
-    // can only pick an id that's actually on the page (the enum below).
-    // 📖 Learn: strict tool use
-    strict: true,
+    // Not `strict: true`, on purpose. Strict mode compiles each new schema into a
+    // grammar before answering, and these enums change on every page (t1, t2… and
+    // the section ids), so almost every Drive request paid for a fresh compile:
+    // measured ~6.9s with strict vs ~0.4s without, which was most of the wait at
+    // each tour stop. The enum still tells the model which ids exist, and
+    // toAction() below drops any id that isn't on the page.
+    // 📖 Learn: strict tool use and grammar caching (structured outputs)
     input_schema: {
       type: "object",
       properties: { [field]: { type: "string", enum: values } },
@@ -228,7 +231,7 @@ function buildAgentTools(page: PageMap): Anthropic.Tool[] {
   tools.push({
     name: "start_tour",
     description: `Start a guided tour: 2-${MAX_TOUR_STOPS} pages in a good order. The site takes the visitor to each stop and asks you to present it. Your LAST action.`,
-    strict: true,
+    // Not strict either (see enumTool): toAction() keeps only real page paths
     input_schema: {
       type: "object",
       properties: {
@@ -278,7 +281,7 @@ AGENT MODE (experimental): the visitor turned on "Let Richard drive", so you can
 - Tours ("show me around", "give me a tour"): say one line, then call start_tour with 3-5 pages in a good order. The site takes them to each stop and asks you to present it; when presenting a stop, never call open_page or start_tour.
 - Don't open the page they're already on. Prefer a link card when they only asked about something; act when they want to see or go.
 - Never mention tool names, ids, or this list.
-- Lines like "(site record: ...)" in earlier replies are added by the site to remember what you did. Never write them yourself.
+- A user turn may start with "(site record: ...)": the site noting what your tools did after your previous reply. Never write such lines yourself; to act, call a tool.
 
 PAGES YOU CAN OPEN:
 ${pages}
@@ -297,7 +300,8 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
     const value = input?.[field]
     return typeof value === "string" && allowed.includes(value) ? value : null
   }
-  // Belt and braces: strict mode already enforces these enums
+  // The tools aren't strict (see enumTool), so this is the real check: an id or
+  // path the model made up is dropped here instead of reaching the browser
   switch (block.name) {
     case "open_page": {
       const path = pick("path", SITE_PAGES.map((p) => p.path))
@@ -318,7 +322,7 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
     case "start_tour": {
       const valid = new Set(SITE_PAGES.map((p) => p.path))
       const raw = Array.isArray(input?.stops) ? input.stops : []
-      // Valid, no repeats, capped (strict mode can't express "at most 5")
+      // Valid, no repeats, capped (the schema doesn't say "at most 5")
       const stops = [...new Set(raw.filter((s): s is string => typeof s === "string" && valid.has(s)))].slice(0, MAX_TOUR_STOPS)
       return stops.length ? { type: "start_tour", stops } : null
     }
@@ -326,7 +330,7 @@ function toAction(block: Anthropic.ToolUseBlock, page: PageMap): AgentAction | n
   return null
 }
 
-/** How past actions appear in the history, so the model remembers what it did. */
+/** How past actions appear in the history (in the next user turn), so the model remembers what it did. */
 function describeActions(actions: AgentAction[]): string {
   const parts = actions.map((a) =>
     a.type === "open_page" ? `opened ${a.path}`
@@ -363,16 +367,23 @@ export async function POST(req: NextRequest) {
 
     // Strip any extra fields the client might have attached (e.g. `id`) before
     // sending to the API — Anthropic only accepts `role` and `content`.
-    // Past agent actions are folded into the text as a "(site record: ...)" line.
-    let apiMessages: { role: "user" | "assistant"; content: string }[] = messages.map(
-      ({ role, content, actions }: { role: "user" | "assistant"; content: string; actions?: AgentAction[] }) => ({
-        role,
-        content:
-          role === "assistant" && Array.isArray(actions) && actions.length
-            ? `${content}\n\n${describeActions(actions)}`.trim()
-            : content,
-      }),
-    )
+    // Past agent actions become a "(site record: ...)" line at the start of the
+    // NEXT user turn, not the end of the bot's own reply. When the line sat in the
+    // bot's replies, Haiku copied it as text into later replies ("(site record: you
+    // scrolled to architecture)") instead of calling the tool, so the visitor saw
+    // it and nothing moved: 3 of 10 tour stops in testing.
+    type IncomingMessage = { role: "user" | "assistant"; content: string; actions?: AgentAction[] }
+    let apiMessages: { role: "user" | "assistant"; content: string }[] = []
+    let record = "" // what the bot did after its last reply, waiting for the next user turn
+    for (const { role, content, actions } of messages as IncomingMessage[]) {
+      if (role === "assistant") {
+        apiMessages.push({ role, content })
+        record = Array.isArray(actions) && actions.length ? describeActions(actions) : ""
+      } else {
+        apiMessages.push({ role, content: record ? `${record}\n\n${content}` : content })
+        record = ""
+      }
+    }
     // No retrieval step: the chatbot answers from its system prompt (and, in Drive, the
     // page map). It used to rewrite each question with Haiku, embed it with Voyage and search
     // a Supabase database, but that database was deleted in Oct 2026 and every search came

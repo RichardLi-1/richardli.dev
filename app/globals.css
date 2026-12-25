@@ -1810,7 +1810,10 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   position: absolute;
   left: 0;
   bottom: 38px;
-  padding: 10px 40px 10px 14px;
+  padding: 10px 14px;
+  /* The corner buttons' footprint, kept clear by the float below */
+  --orb-bubble-buttons-width: 40px;
+  --orb-bubble-buttons-height: 18px;
   border-radius: 18px;
   background: var(--glass-bg);
   backdrop-filter: blur(24px) saturate(180%);
@@ -1828,9 +1831,39 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   top: 38px;
 }
 .agent-orb-bubble-text {
-  max-height: 9.5em;
+  max-height: 12em;
   overflow-y: auto;
 }
+/* Room for the corner buttons (expand, close): a float the text wraps around, so
+   only the first line or two are shortened. The bubble used to keep a strip clear
+   down its whole right side, which on phones left the text ~200px of the 300px.
+   📖 Learn: CSS float (text wraps around a floated box) */
+.agent-orb-bubble-text::before {
+  content: "";
+  float: right;
+  width: var(--orb-bubble-buttons-width);
+  height: var(--orb-bubble-buttons-height);
+}
+/* A tour's progress and buttons, under the text: "2 of 4 · End tour · Next" */
+.agent-orb-tour {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-4);
+}
+.agent-orb-tour span { margin-right: auto; }
+.agent-orb-tour button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--text-3);
+}
+.agent-orb-tour button:last-child {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.agent-orb-tour button:hover { color: var(--text); }
 .agent-orb-bubble-actions {
   position: absolute;
   top: 8px;
@@ -1867,9 +1900,10 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
   /* iOS Safari zooms the whole page into any input with text under 16px */
   .agent-orb-input { font-size: 16px; }
   /* Bigger tap targets for the bubble's buttons (~40px instead of ~20px) */
-  .agent-orb-bubble { padding-right: 84px; }
+  .agent-orb-bubble { --orb-bubble-buttons-width: 66px; --orb-bubble-buttons-height: 30px; }
   .agent-orb-bubble-actions { top: 2px; right: 2px; }
   .agent-orb-bubble-actions button { padding: 12px; }
+  .agent-orb-tour button { padding: 11px 14px; } /* finger-sized */
   /* No hover on touch: show the press instead */
   .agent-orb-bubble-actions button:active { color: var(--text-2); }
 }
