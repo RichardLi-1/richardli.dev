@@ -460,6 +460,97 @@ h3 {
 
 .photo-card:hover { transform: scale(0.98); }
 
+/* ── Window frame (components/window-frame.tsx) ─────────────────── */
+/* Media shown as a macOS-style app window on a soft gradient. Everything is
+   sized from the backdrop box with container query units (cqw = 1% of its
+   width, cqh = 1% of its height, cqmin = whichever is smaller), so the window
+   fits the same way in a wide desktop card and a small phone card.
+   📖 Learn: CSS container queries and container query units */
+:root,
+.dark {
+  /* Deep plum to indigo: soft against the black page */
+  --window-backdrop: linear-gradient(135deg, #4a2a4f 0%, #33305e 50%, #232c52 100%);
+}
+.light {
+  /* Pastel pink to lavender to periwinkle */
+  --window-backdrop: linear-gradient(135deg, #f9d9e8 0%, #e6d8f6 50%, #d6e0f8 100%);
+}
+:root {
+  /* macOS's close, minimize and zoom dots; the same in both themes */
+  --window-dot-close: #ff5f57;
+  --window-dot-minimize: #febc2e;
+  --window-dot-zoom: #28c840;
+}
+.window-frame-backdrop {
+  /* Makes this box the "container" the cq units below measure */
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--window-backdrop);
+}
+.window-frame {
+  --bar: clamp(14px, 4cqw, 26px); /* title bar height */
+  --gap: 8cqmin; /* space between the window and the backdrop's edges */
+  /* As wide as fits: the full width minus the gaps, unless the height runs out
+     first. Then it's the width that keeps the media's shape in the height left
+     over (minus the gaps and the title bar). min() picks the smaller. */
+  width: min(
+    100cqw - 2 * var(--gap),
+    (100cqh - 2 * var(--gap) - var(--bar)) * var(--window-content-aspect)
+  );
+  border-radius: clamp(6px, 1.4cqw, 12px);
+  overflow: hidden;
+  background: var(--card-bg);
+  /* a hairline outline, then two soft shadows (a close one and a wide one) */
+  box-shadow:
+    0 0 0 1px var(--border-2),
+    0 4px 10px rgb(0 0 0 / 0.14),
+    0 18px 40px rgb(0 0 0 / 0.24);
+}
+.window-frame-bar {
+  position: relative;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bar) * 0.3);
+  padding-left: calc(var(--bar) * 0.45);
+  /* the line under the bar is an inset shadow, so it adds no height */
+  box-shadow: inset 0 -1px var(--border-2);
+}
+.window-frame-dot {
+  width: calc(var(--bar) * 0.42);
+  height: calc(var(--bar) * 0.42);
+  border-radius: 50%;
+}
+.window-frame-dot-close { background: var(--window-dot-close); }
+.window-frame-dot-minimize { background: var(--window-dot-minimize); }
+.window-frame-dot-zoom { background: var(--window-dot-zoom); }
+.window-frame-title {
+  /* Centred on the whole bar, not on the space after the dots */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: calc(var(--bar) * 0.46);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  pointer-events: none;
+}
+/* Too small to read in a narrow card (phones): just the dots */
+@container (max-width: 420px) {
+  .window-frame-title { display: none; }
+}
+.window-frame-content {
+  position: relative;
+  aspect-ratio: var(--window-content-aspect);
+  overflow: hidden;
+}
+
 /* ── Glisse (experimental) ──────────────────────────────────────── */
 /* Glisse (https://glisse.kelvinzhang.ca) injects its own stylesheet at the very
    start of <head>, so a rule here wins over one of its rules with the same

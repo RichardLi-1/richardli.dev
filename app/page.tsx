@@ -13,6 +13,7 @@ import { StaggeredContent } from "@/components/staggered-content"
 import { ResponsiveHeader } from "@/components/responsiveheader"
 import { mainProjects } from "@/components/mainProjects"
 import { ProjectImageCycler } from "@/components/project-image-cycler"
+import { WindowFrame } from "@/components/window-frame"
 import { usePageViewTracker } from "@/hooks/use-page-view-tracker"
 import { useWindowsXP } from "@/contexts/windows-xp-context"
 // import { DraggableSticker } from "@/components/draggable-sticker"
@@ -366,6 +367,20 @@ export default function PersonalWebsite() {
                                   style={{ height: "auto", opacity: 0.9 }}
                                 />
                               </AmdAtmosphere>
+                            ) : (project as { windowFrame?: { aspect: number } }).windowFrame ? (
+                              // Shown as an app window on a gradient (components/window-frame.tsx).
+                              // "cover" in both layouts: the window's media box already has the
+                              // media's exact shape, so nothing is cropped.
+                              <WindowFrame
+                                title={project.title}
+                                contentAspect={(project as { windowFrame: { aspect: number } }).windowFrame.aspect}
+                              >
+                                <ProjectImageCycler
+                                  images={[project.image, (project as any).image2, (project as any).image3]}
+                                  alt={project.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              </WindowFrame>
                             ) : (
                               <ProjectImageCycler
                                 images={[project.image, (project as any).image2, (project as any).image3]}
