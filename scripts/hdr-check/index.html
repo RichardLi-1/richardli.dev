@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HDR check</title>
+<!-- A by-eye check for the site's HDR glow (lib/hdr-support.ts, the HDR part of app/globals.css),
+     for browsers where it can't be measured, like Safari on an iPhone. Not part of the site.
+     Each row puts plain white (or teal) on the left next to the same thing lit with the site's
+     1000-nit image on the right. Where HDR really works, the right one is clearly brighter.
+     If a row's two look the same, that technique doesn't show HDR in this browser.
+     The image is the site's public/images/hdr/white-1000nits.avif, copied in as text (a data
+     URL) so this one file works on its own. 📖 Learn: data URLs -->
+<style>
+  :root { --light: url("data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAaAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMKCgoAAAAMYXYxQ4EATAAAAAATY29scm5jbHgACQAQAAkAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAibWRhdAoJGBV//CoSIBIIMg0VAAccMMEEEgCpp4GA"); }
+  body { margin: 0; padding: 16px; background: #000; color: #bbb; font: 15px/1.4 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 20px; color: #fff; margin: 0 0 4px; }
+  .row { display: flex; gap: 12px; align-items: center; margin: 16px 0; }
+  .tile { position: relative; width: 110px; height: 60px; border-radius: 12px; flex: none; overflow: hidden; }
+  .white { background: #fff; }
+  .teal { background: #14b8a6; isolation: isolate; }
+  /* Tiled at its own size, never stretched: the way the site paints it */
+  .light { background: var(--light); }
+  .layer { position: absolute; inset: 0; background: var(--light); }
+  .faded { opacity: 0.5; }
+  .masked { -webkit-mask: linear-gradient(rgb(0 0 0 / 0.5) 0 0); mask: linear-gradient(rgb(0 0 0 / 0.5) 0 0); }
+  .multiplied { mix-blend-mode: multiply; opacity: 0.5; }
+  .word { font: 700 40px/60px -apple-system, system-ui, sans-serif; width: 110px; text-align: center; flex: none; }
+  .word.plain { color: #fff; }
+  /* Just under 1: at exactly 1, Chrome drew nothing */
+  .word.lit { background: var(--light); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0.99; }
+  /* A small dot sliding across a lit tile: before Safari 27, HDR dropped while a layer on top animated */
+  .dot { position: absolute; top: 22px; width: 16px; height: 16px; border-radius: 50%; background: #444; animation: slide 2s ease-in-out infinite alternate; }
+  @keyframes slide { from { left: 6px } to { left: 88px } }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  dt { color: #888; }
+  dd { margin: 0; color: #fff; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Is the right one brighter than white?</h1>
+<p>Look at each row. Brighter on the right: that technique shows HDR here. The same: it doesn't.</p>
+
+<div class="row"><div class="tile white"></div><div class="tile light"></div><span>Background image (every light on the site)</span></div>
+<div class="row"><div class="tile white"></div><div class="tile white"><div class="layer faded"></div></div><span>Faded with opacity, over white (button fills)</span></div>
+<div class="row"><div class="tile white"></div><div class="tile white"><div class="layer masked"></div></div><span>Faded with a mask, over white (the pointer's light)</span></div>
+<div class="row"><div class="tile teal"></div><div class="tile teal"><div class="layer multiplied"></div></div><span>Multiplied into a colour (diagram rings, dark mode lens)</span></div>
+<div class="row"><div class="word plain">AMD</div><div class="word lit">AMD</div><span>Letters (glowing words)</span></div>
+<div class="row"><div class="tile white"></div>
+  <svg class="tile" viewBox="0 0 110 60"><foreignObject x="0" y="0" width="110" height="60"><div xmlns="http://www.w3.org/1999/xhtml" class="light" style="width: 100%; height: 100%"></div></foreignObject></svg>
+  <span>Inside an SVG &lt;foreignObject&gt; (diagram rings)</span></div>
+<div class="row"><div class="tile white"></div><div class="tile light"><div class="dot"></div></div><span>Something moving on top: it should stay bright, without flicker</span></div>
+
+<h1>What the site's checks see</h1>
+<dl id="facts"></dl>
+<script>
+  // The facts lib/hdr-support.ts decides with, shown so a result can be explained
+  const facts = {
+    "Browser": navigator.userAgent,
+    "HDR screen (dynamic-range: high)": matchMedia("(dynamic-range: high)").matches ? "yes" : "no",
+    "WebKit's HDR images switch (dynamic-range-limit)": CSS.supports("dynamic-range-limit", "no-limit") ? "on" : "off (or not Safari)",
+    "Touch points": String(navigator.maxTouchPoints),
+    "Asks for a plainer look": ["(prefers-contrast: more)", "(prefers-reduced-transparency: reduce)", "(forced-colors: active)"].filter((q) => matchMedia(q).matches).join(", ") || "no",
+  }
+  const list = document.getElementById("facts")
+  for (const [name, value] of Object.entries(facts)) {
+    const term = document.createElement("dt")
+    term.textContent = name
+    const detail = document.createElement("dd")
+    detail.textContent = value
+    list.append(term, detail)
+  }
+</script>
+</body>
+</html>

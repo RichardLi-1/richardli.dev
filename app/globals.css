@@ -596,6 +596,11 @@ html.dark {
    control and its thumb, and the header's plain-glass pills (.glass-control).
    📖 Learn: CSS mask-composite, radial-gradient positions */
 @property --spec-reach { syntax: "<percentage>"; inherits: false; initial-value: 38%; }
+/* The pointer's HDR light strength (set in the HDR block below). Registered as a <number> so
+   a press can fade it: an unregistered custom property is just text, and a change to it jumps,
+   which made the press brighten in one flash. The masks that use it repaint as it animates.
+   📖 Learn: @property, animating custom properties */
+@property --cursor-light { syntax: "<number>"; inherits: false; initial-value: 0; }
 .glass-control::before,
 .lg-button::before,
 .lg-segmented::after,
@@ -630,6 +635,12 @@ html.dark {
    Nothing here applies until components/hdr-glow.tsx has checked the browser and screen
    and set <html data-hdr="on">. The media query is a second lock on the same door: it
    turns the glow off the moment the window moves to an ordinary screen.
+   Safari (iPhone and iPad so far; lib/hdr-support.ts) also gets data-hdr-browser="safari".
+   Everything here was measured in Chrome, and none of it could be measured in Safari, so
+   Safari only gets the pieces that still look right if it draws the light as plain white
+   (then a faint white fill or rim, or nothing). Left out, marked "Not in Safari" below: the
+   diagram ring, the pointer's light and the grey disc. Each of those replaces something
+   that would be lost if the light didn't come out brighter than white.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
   /* Tuned by eye on a MacBook Pro, in two rounds: the fills went 0.01x brighter each time
@@ -646,6 +657,9 @@ html.dark {
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
   --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
+  /* How the pointer's light swells on a press and settles after it: quick up, slower down */
+  --cursor-light-press: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --cursor-light-release: 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -659,8 +673,10 @@ html.dark {
      border's colour with the bright image multiplied over it: teal × brighter-than-white gives
      a brighter teal. Laying the light on normally would wash the teal out toward grey
      (measured: multiply kept the hue, plain white at 25% turned it grey).
+     Not in Safari: measured in WebKit (Playwright's build of Safari's engine), on a phone-sized
+     page the ring was drawn away from its node while it faded in; Chrome put it on the node.
      📖 Learn: mix-blend-mode multiply, mask-composite */
-  html[data-hdr="on"] .tpd-hdr-ring {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]) .tpd-hdr-ring {
     display: block;
     position: relative;
     box-sizing: border-box;
@@ -678,9 +694,10 @@ html.dark {
 
   /* ── A grey disc inside a glowing button (.hdr-disc, e.g. "next case study"'s arrow) ──
      Light mode: the disc's grey would sit like a hole in the button's light, so it becomes the
-     light too, at the hover strength (a touch brighter than the button around it). */
-  html[data-hdr="on"]:not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
-  html[data-hdr="on"]:not(.dark) .hdr-disc::before {
+     light too, at the hover strength (a touch brighter than the button around it).
+     Not in Safari: as plain white the disc would all but vanish. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -704,16 +721,20 @@ html.dark {
      - Its strength is a mask, not opacity: the cursor's JS owns opacity for fading in and out.
        A mask of uniformly part-transparent black keeps that share of the light.
      - Buttons with their own HDR light still hide the highlight (glows() in the JS).
+     Not in Safari (an iPad with a trackpad has this pointer): multiplied as plain white, the
+     highlight would disappear, and with it the "this is clickable" cue.
      📖 Learn: mix-blend-mode, mask-image, stacking contexts */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"] {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"] {
+    --cursor-light: var(--hdr-hover-glow);
     background: url("/images/hdr/white-1000nits.avif");
     mix-blend-mode: multiply;
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+    --cursor-light: calc(var(--hdr-hover-glow) * 1.8);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── The pointer dot itself, light mode ──
@@ -721,14 +742,17 @@ html.dark {
      an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
      It also replaces the dark-grey version used over bright things (data-bright): in light
      mode the cream page itself counts as bright, and a dot brighter than white still shows up
-     over white. Not in dark mode, where the grey dot already reads as light. */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"] {
+     over white. Not in dark mode, where the grey dot already reads as light.
+     Not in Safari: as plain white on the cream page, the dot would be close to invisible. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"] {
+    --cursor-light: var(--hdr-cursor);
     background: url("/images/hdr/white-1000nits.avif");
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
   /* The glass bead, when it stands in for the dot: the same light, as a layer on top of it */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor-lens::after {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -736,10 +760,15 @@ html.dark {
     background: url("/images/hdr/white-1000nits.avif");
     opacity: var(--hdr-cursor);
     pointer-events: none;
+    transition: opacity var(--cursor-light-release);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens[data-pressed="true"]::after {
+    opacity: calc(var(--hdr-cursor) * 1.4);
+    transition: opacity var(--cursor-light-press);
+  }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
+    --cursor-light: calc(var(--hdr-cursor) * 1.4);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
