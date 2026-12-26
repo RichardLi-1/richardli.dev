@@ -103,6 +103,8 @@ I was invited along with my co-intern to introduce and speak to 100 grade 9 stud
 
 ![Richard speaking into a microphone to a row of seated grade 9 students at AMD, with another intern beside him and a Radeon wall behind them](/images/projects/amd/take-our-kids-to-work-day.webp)
 
+![IMG 1551](/images/projects/amd/img-1551.webp)
+
 Take Our Kids to Work Day is a national program in Ontario, which I never got to participate in due to COVID. So this opportunity was super fulfilling.
 
 ### Apple picking
