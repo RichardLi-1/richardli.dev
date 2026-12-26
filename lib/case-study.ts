@@ -49,6 +49,7 @@ export interface Detail {
 export interface CaseStudy {
   id: string // the page's address: /<id>
   title: string
+  pageTitle?: string // the browser tab's title, when it should differ from the heading (e.g. "AMD")
   subtitle?: string // the small line under the title, e.g. "Web App, 2026"
   logo?: Img // a small logo beside the title
   description?: string // for search results and link previews
@@ -278,6 +279,8 @@ export function checkCaseStudy(value: unknown): CaseStudy {
   })
 
   const result: CaseStudy = { id, title: text(v.title, "title", 300), sections }
+  const pageTitle = optionalText(v.pageTitle, "pageTitle", 200)
+  if (pageTitle) result.pageTitle = pageTitle
   const subtitle = optionalText(v.subtitle, "subtitle", 200)
   if (subtitle) result.subtitle = subtitle
   const description = optionalText(v.description, "description", 500)

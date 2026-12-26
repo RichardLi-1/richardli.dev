@@ -8,10 +8,11 @@ interface WindowFrameProps {
 
 /**
  * Shows media as an app window: a title bar with the three macOS "traffic
- * light" dots, rounded corners and a soft shadow, floating on a gradient.
+ * light" dots, rounded corners and a soft shadow, on a gradient.
  * It fills its parent, so give the parent a size (the homepage cards are a
- * 16:9 box). The window grows as large as fits with some space around it,
- * keeping the media's shape.
+ * 16:9 box). The window has the same gap on the left, right and top, and runs
+ * off the bottom edge, keeping the media's shape. `title` is optional
+ * (the homepage leaves it out: just the dots).
  *
  * Pure CSS ("Window frame" in app/globals.css): no images, so it adds nothing
  * to download. No hooks either, so it works in server and client components.

@@ -1,5 +1,6 @@
 ---
 title: RFP: Rebranding the Markville Secondary Plan
+page-title: Markville RFP
 subtitle: Urban Planning Design, 2024
 link:
   - Devpost | https://devpost.com/software/rebranding-the-markville-secondary-plan-with-tod
