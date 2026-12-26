@@ -2,7 +2,7 @@
    the same way app/transit/fanning/layout.tsx brings in its own CSS). */
 
 /* ── Card hover: a small Apple-style expand ─────────────────────────────────
-   Hovering a card grows it by 2%: fast at first, then slowly settling, like the
+   Hovering a card grows it by 1% (it was 2%, which felt like too much): fast at first, then slowly settling, like the
    cards on apple.com. The same curve runs in reverse when the pointer leaves,
    because the transition lives on the card itself, not only on :hover.
 
@@ -12,7 +12,7 @@
    draws it straight from sample points. Each number below is how far along the
    animation is (0 = start, 1 = done) at evenly spaced moments: every 5% of the
    time, 21 points. The browser joins the dots with straight lines, which is
-   invisible on a 2% scale. The first step already covers 29% of the way (the
+   invisible on a 1% scale. The first step already covers 29% of the way (the
    fast start) and the last ten steps share the final 3% (the slow finish).
 
    To change the feel: a bigger number than 10 starts faster and settles
@@ -36,6 +36,6 @@
    📖 Learn: @media (hover: hover), prefers-reduced-motion */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .experiment-card:hover {
-    transform: scale(1.02);
+    transform: scale(1.01);
   }
 }
