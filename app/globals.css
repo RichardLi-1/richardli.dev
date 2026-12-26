@@ -981,6 +981,44 @@ html.dark {
   --lg-rim-shine: var(--lg-field-shine);
   --lg-rim-lit: along;
 }
+/* Refraction: the page bent at the glass's rim, as Apple's Liquid Glass does.
+   Glisse already works this out for every piece of glass: in Chrome it draws a
+   displacement map (how far to shift each pixel of what's behind) and hands it
+   to backdrop-filter as an SVG filter, written into --lg-filter as
+   url(#glisse-backdrop-N). But its own rule puts the frost first:
+     backdrop-filter: blur(3px) url(#glisse-backdrop-N) ...
+   and Chrome draws nothing for an SVG filter that comes after blur() there
+   (measured in Chrome 159: the glass looked exactly the same with the url()
+   taken out). With the SVG filter first, the page is bent, then frosted.
+   - Only where Glisse set --lg-filter, which is only Chrome and its relatives.
+     Everywhere else var() falls back to Glisse's colour finish alone.
+   - Wrapped in a media query only Chrome understands, so Safari and Firefox
+     skip this block entirely and keep today's glass, and so Reduce
+     Transparency / Increase Contrast still turn the glass solid (Glisse's own
+     rule for those would otherwise lose to this one).
+   - html.hc (the site's high contrast) still wins: its rule is !important.
+   - The labels don't bend: Glisse's map only moves pixels in a thin band at
+     the rim, and the labels are drawn on top of the glass, not through it.
+   📖 Learn: backdrop-filter, SVG feDisplacementMap, @media (prefers-reduced-transparency) */
+.lg-glass.glass-control,
+.lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-tab-bar-glass,
+.mobile-bar .lg-button,
+.card-actions .lg-button {
+  /* How far the rim reaches in, as a multiple of Glisse's bezel (a band about
+     a third of the glass's height). Glisse's default, 2, pulled the page in
+     from so far that a 40px pill's ends went blank; 1 is a visible bend that
+     leaves the middle, where the labels are, untouched. */
+  --lg-glass-bend: 1;
+}
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  .lg-glass.glass-control,
+  .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-tab-bar-glass,
+  .mobile-bar .lg-button,
+  .card-actions .lg-button {
+    -webkit-backdrop-filter: var(--lg-filter, var(--lg-finish)) blur(var(--lg-blur, 3px));
+    backdrop-filter: var(--lg-filter, var(--lg-finish)) blur(var(--lg-blur, 3px));
+  }
+}
 /* No grey tint under the nav's segments either. iOS tints the track of a
    segmented control that stands alone; in a bar it sits on the same glass as
    its neighbours. (Glisse already makes it transparent in dark mode.) */
