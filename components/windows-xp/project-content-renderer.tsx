@@ -143,7 +143,7 @@ function FutureForwardContentExtractor() {
           <div>
             <h3 className="font-bold text-blue-600 mb-1">Tools</h3>
             <div className="space-y-1">
-              {["Next.js", "React", "Tailwind CSS", "YouTube API"].map((tool, index) => (
+              {["React", "Tailwind CSS", "YouTube API"].map((tool, index) => (
                 <p key={index} className="text-sm">
                   • {tool}
                 </p>

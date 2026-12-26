@@ -63,16 +63,15 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
 
   return (
     <main className="main max-w-[815px] mx-auto">
-      <StaggeredContent delay={0}>
-        <div className="hero">
-          <h1 className="hero-title">Transit Fanning</h1>
-          <p className="hero-sub">Public transit deserves to be appreciated</p>
-        </div>
-      </StaggeredContent>
+      {/* No visible title: the page opens straight onto the photos. The heading
+          stays for screen readers and search engines, which use a page's h1 to
+          know what it's about. sr-only hides it visually without removing it.
+          📖 Learn: visually hidden text (Tailwind sr-only) */}
+      <h1 className="sr-only">Transit Fanning</h1>
 
       {/* ── Featured card ── */}
       {featured && (
-        <StaggeredContent delay={100}>
+        <StaggeredContent delay={0}>
           <div className="featured-card" onClick={() => setSelected(featured)} style={{ cursor: "pointer" }}>
             <div className="featured-image-wrap" style={{ position: "relative", minHeight: featuredLoaded ? undefined : 240 }}>
               <div className="featured-image-placeholder" style={{ position: "absolute", inset: 0, opacity: featuredLoaded ? 0 : 1, transition: "opacity 0.4s ease", pointerEvents: "none" }} />
@@ -120,7 +119,7 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
       )}
 
       {/* ── Search toolbar ── */}
-      <StaggeredContent delay={200}>
+      <StaggeredContent delay={100}>
         <div className="toolbar">
           {/* A Glisse <SearchField>: glass capsule with its own magnifier icon and a
               clear (×) button, so the hand-drawn icon and .search-input aren't needed.
@@ -135,7 +134,7 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
       </StaggeredContent>
 
       {/* ── Photo grid ── */}
-      <StaggeredContent delay={300}>
+      <StaggeredContent delay={200}>
         <div className="fanning-grid">
           {filtered.length === 0 ? (
             <p style={{ color: "var(--text-3)", fontSize: 14 }}>
@@ -202,9 +201,16 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
             onClick={(e) => e.stopPropagation()}
             style={{
               borderRadius: 28,
-              overflow: "hidden",
               width: isMobile ? "92vw" : "fit-content",
               maxWidth: isMobile ? "92vw" : "70vw",
+              // Never taller than the window: on short screens (a laptop with a panel open)
+              // the 70vh photo + details don't fit, and a centred modal would be cut off at
+              // both ends. Instead it stays fully on screen and the details scroll.
+              // dvh = the height actually visible on phones, as their browser bars come and go.
+              // 📖 Learn: CSS dynamic viewport units (dvh)
+              maxHeight: "calc(100dvh - 32px)",
+              overflowX: "hidden",
+              overflowY: "auto",
               boxShadow: "0 24px 80px rgba(0,0,0,0.45)",
             }}
           >
@@ -213,13 +219,18 @@ export function FanningGallery({ photos }: { photos: ContentfulPhoto[] }) {
               alt={selected.title}
               style={{
                 display: "block",
+                margin: "0 auto", // centred if the photo is narrower than the fixed-width mobile modal
                 maxHeight: "70vh",
                 maxWidth: "100%",
                 width: "auto",
                 height: "auto",
               }}
             />
-            <div style={{ padding: "20px 24px 24px" }}>
+            {/* width 0 + minWidth 100%: the details don't count toward the modal's fit-content
+                width, so the photo alone sets it, then they stretch to fill that width. Without
+                this, a tall photo is narrower than the details grid and leaves a strip beside it.
+                📖 Learn: CSS intrinsic sizing (fit-content, min-content) */}
+            <div style={{ padding: "20px 24px 24px", width: 0, minWidth: "100%", boxSizing: "border-box" }}>
               {/* Title row + close button */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
                 <div>
