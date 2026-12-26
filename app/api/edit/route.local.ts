@@ -7,6 +7,7 @@ import path from "node:path"
 import { NextResponse, type NextRequest } from "next/server"
 import { ID_PATTERN, newCaseStudy, slugify } from "@/lib/case-study"
 import { discardDraft, hasHandBuiltPage, listForEditor, publishDraft, readMarkdown, writeCaseStudy } from "@/lib/case-study-files"
+import { pushCaseStudy, pushedMarkdown } from "@/lib/case-study-git"
 
 const PUBLIC = path.join(process.cwd(), "public")
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
@@ -55,7 +56,8 @@ export async function GET(request: NextRequest) {
   const id = params.get("markdown")
   if (id !== null) {
     if (!ID_PATTERN.test(id)) return error("Unknown case study")
-    return NextResponse.json({ published: readMarkdown(id), draft: readMarkdown(id, true) })
+    // pushed: the file as it is on GitHub's main, so the editor knows whether there's anything to push
+    return NextResponse.json({ published: readMarkdown(id), draft: readMarkdown(id, true), pushed: await pushedMarkdown(id) })
   }
   const files: { src: string; modified: number }[] = []
   const walk = (dir: string) => {
@@ -116,6 +118,14 @@ export async function POST(request: NextRequest) {
   }
   // Saving only ever writes the draft. The published file changes only through "publish".
   if (body?.action === "save") return attempt(() => ({ study: writeCaseStudy(body.study, true) }))
+  // "Push to git": the saved file (and its uploads) to GitHub's main, which Vercel deploys.
+  // See lib/case-study-git.ts for how only this case study's files go out.
+  if (body?.action === "push") {
+    const id = String(body.id ?? "")
+    if (!ID_PATTERN.test(id)) return error("Unknown case study")
+    const result = await pushCaseStudy(id, String(body.title ?? ""))
+    return "error" in result ? error(result.error, 409) : NextResponse.json(result)
+  }
   if (body?.action === "publish" || body?.action === "discard") {
     const id = String(body.id ?? "")
     if (!ID_PATTERN.test(id)) return error("Unknown case study")
