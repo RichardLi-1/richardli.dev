@@ -596,6 +596,11 @@ html.dark {
    control and its thumb, and the header's plain-glass pills (.glass-control).
    📖 Learn: CSS mask-composite, radial-gradient positions */
 @property --spec-reach { syntax: "<percentage>"; inherits: false; initial-value: 38%; }
+/* The pointer's HDR light strength (set in the HDR block below). Registered as a <number> so
+   a press can fade it: an unregistered custom property is just text, and a change to it jumps,
+   which made the press brighten in one flash. The masks that use it repaint as it animates.
+   📖 Learn: @property, animating custom properties */
+@property --cursor-light { syntax: "<number>"; inherits: false; initial-value: 0; }
 .glass-control::before,
 .lg-button::before,
 .lg-segmented::after,
@@ -652,6 +657,9 @@ html.dark {
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
   --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
+  /* How the pointer's light swells on a press and settles after it: quick up, slower down */
+  --cursor-light-press: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --cursor-light-release: 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -717,14 +725,16 @@ html.dark {
      highlight would disappear, and with it the "this is clickable" cue.
      📖 Learn: mix-blend-mode, mask-image, stacking contexts */
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"] {
+    --cursor-light: var(--hdr-hover-glow);
     background: url("/images/hdr/white-1000nits.avif");
     mix-blend-mode: multiply;
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+    --cursor-light: calc(var(--hdr-hover-glow) * 1.8);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── The pointer dot itself, light mode ──
@@ -735,9 +745,11 @@ html.dark {
      over white. Not in dark mode, where the grey dot already reads as light.
      Not in Safari: as plain white on the cream page, the dot would be close to invisible. */
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"] {
+    --cursor-light: var(--hdr-cursor);
     background: url("/images/hdr/white-1000nits.avif");
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
   /* The glass bead, when it stands in for the dot: the same light, as a layer on top of it */
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens::after {
@@ -748,10 +760,15 @@ html.dark {
     background: url("/images/hdr/white-1000nits.avif");
     opacity: var(--hdr-cursor);
     pointer-events: none;
+    transition: opacity var(--cursor-light-release);
+  }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens[data-pressed="true"]::after {
+    opacity: calc(var(--hdr-cursor) * 1.4);
+    transition: opacity var(--cursor-light-press);
   }
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+    --cursor-light: calc(var(--hdr-cursor) * 1.4);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
