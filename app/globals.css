@@ -60,7 +60,7 @@
   --cursor-alpha: 0.5;
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
-  --cursor-glass-alpha: 0.2; /* the glass bead's tint (.ipad-cursor-lens): lighter than the flat dot, so the bent page shows */
+  --cursor-glass-alpha: 0.45; /* the glass bead's tint (.ipad-cursor-lens), dark mode. Bending a black page still shows black, so the tint is what makes the bead visible: 0.2 came out about 37/255 on black (hard to see); 0.45 is about 83, close to the old flat dot's 92 */
   /* Picture frame around a photo (.photo-frame). The mat stays cream in both themes
      because real mats are, but it's dimmed here so it doesn't glare on the black page.
      The moulding is a warm charcoal, lighter than --bg, so the frame's edge still
@@ -1015,6 +1015,9 @@ html.dark {
   .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-tab-bar-glass,
   .mobile-bar .lg-button,
   .card-actions .lg-button {
+    /* Less frost than Glisse's 3px, so the bend at the rim shows. Only here, where the glass
+       refracts (Chrome): elsewhere less blur would just make the glass busier. */
+    --lg-blur: 1.5px;
     -webkit-backdrop-filter: var(--lg-filter, var(--lg-finish)) blur(var(--lg-blur, 3px));
     backdrop-filter: var(--lg-filter, var(--lg-finish)) blur(var(--lg-blur, 3px));
   }
