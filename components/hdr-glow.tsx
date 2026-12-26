@@ -59,7 +59,8 @@ async function imageIsHdr(): Promise<boolean> {
 /**
  * Safari's version of the check above: only that the image loads and decodes. Whether Safari
  * draws it brighter than white is WebKit's HDR images switch, already checked in readSafari.
- * (Safari's ImageDecoder, where there is one, isn't asked: what it reports for HDR images hasn't been checked.)
+ * (Safari 26 has no ImageDecoder at all: checked in 26.0.1. Newer WebKit has one, but what it
+ * reports for HDR images hasn't been checked, so it isn't asked.)
  * 📖 Learn: HTMLImageElement.decode()
  */
 async function imageLoads(): Promise<boolean> {

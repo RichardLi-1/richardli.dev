@@ -660,8 +660,8 @@ html.dark {
      border's colour with the bright image multiplied over it: teal × brighter-than-white gives
      a brighter teal. Laying the light on normally would wash the teal out toward grey
      (measured: multiply kept the hue, plain white at 25% turned it grey).
-     Not in Safari: WebKit has a long history of drawing layered HTML inside a <foreignObject>
-     in the wrong place, and a coloured ring away from its node would look broken.
+     Not in Safari: measured in WebKit (Playwright's build of Safari's engine), on a phone-sized
+     page the ring was drawn away from its node while it faded in; Chrome put it on the node.
      📖 Learn: mix-blend-mode multiply, mask-composite */
   html[data-hdr="on"]:not([data-hdr-browser="safari"]) .tpd-hdr-ring {
     display: block;
