@@ -404,7 +404,9 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
   return (
     // breakInside: avoid stops a column break from splitting one card across two columns
     // 📖 Learn: CSS break-inside (used with multi-column layout)
-    <div className="photo-card" style={{ breakInside: "avoid", marginBottom: 24 }}>
+    // experiment-card (experiments.css) = the 2% hover expand. Not .photo-card any more: its
+    // hover shrinks the card to 98%, and the Transit Planner page still uses it that way.
+    <div className="experiment-card" style={{ breakInside: "avoid", marginBottom: 24 }}>
       {experiment.link ? (
         <a
           href={experiment.link}
