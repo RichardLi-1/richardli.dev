@@ -1026,6 +1026,10 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
     <Sheet title="Page settings" onClose={onClose}>
       <div className="space-y-5 text-sm" onFocus={onStart}>
         <label className="block">
+          {label("Browser tab title (leave empty to use the page's heading)")}
+          <input className={field} value={study.pageTitle ?? ""} placeholder={study.title} onChange={(e) => onChange({ ...study, pageTitle: e.target.value || undefined })} />
+        </label>
+        <label className="block">
           {label("Description, for search results and link previews")}
           <textarea className={`${field} resize-none`} rows={3} value={study.description ?? ""} onChange={(e) => onChange({ ...study, description: e.target.value })} />
         </label>

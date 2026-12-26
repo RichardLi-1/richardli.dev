@@ -163,3 +163,17 @@ title: Numbers
     expect(withoutIds(parseCaseStudy("numbers", toMarkdown(study)))).toEqual(withoutIds(study))
   })
 })
+
+describe("page-title", () => {
+  const study = parseCaseStudy("x", "---\ntitle: A long heading for the page\npage-title: Short tab\n---\n\n## One\n\nText\n")
+
+  it("reads the browser tab title separately from the heading", () => {
+    expect(study.title).toBe("A long heading for the page")
+    expect(study.pageTitle).toBe("Short tab")
+  })
+
+  it("keeps it through the safety checks and a round trip", () => {
+    expect(checkCaseStudy(JSON.parse(JSON.stringify(study))).pageTitle).toBe("Short tab")
+    expect(toMarkdown(study)).toContain("title: A long heading for the page\npage-title: Short tab\n")
+  })
+})

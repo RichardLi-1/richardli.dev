@@ -1,5 +1,6 @@
 ---
 title: SaFuture Inc & Qwhery
+page-title: SaFuture & Qwhery
 subtitle: Work, 2026
 hero: /images/projects/safuture/safuture-banner.webp
 hero-alt: Smart Rutherford screenshots
