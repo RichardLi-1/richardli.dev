@@ -310,6 +310,10 @@ export function AnimatedHeader({
 
   // Set mounted = true after first client render so theme-dependent UI can appear safely
   useEffect(() => { setMounted(true) }, [])
+  // The header bars stay hidden until this has run (globals.css, "The header waits for its
+  // glass"): by now Glisse's components, which are children here and so mount first, have
+  // put in their styles and measured themselves. Set once; it stays for later page changes.
+  useEffect(() => { document.documentElement.dataset.glassReady = "" }, [])
 
   // Keep isMobile in sync with window width; cleans up the listener on unmount
   useEffect(() => {
