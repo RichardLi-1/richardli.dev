@@ -669,7 +669,7 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
+  --hdr-cursor: 0.2; /* light mode's pointer (dot or glass bead) as light: about 1.4x white. History: 0.3 too bright, 0.22 a bit bright, 0.1 (matching a hovered button) not bright enough, especially on the see-through glass bead */
   /* How the pointer's light swells on a press and settles after it: quick up, slower down */
   --cursor-light-press: 220ms cubic-bezier(0.22, 1, 0.36, 1);
   --cursor-light-release: 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1046,6 +1046,29 @@ html:not(.dark) .lg-glass.spec-surface {
    window is narrow, a side column grows to fit what's in it instead of sliding
    under the nav, which minmax(0, 1fr) would allow.
    📖 Learn: CSS grid fr units and min-content */
+
+/* ── The header waits for its glass (components/animated-header.tsx) ──
+   Glisse's styles arrive with its JavaScript. Before that, the header's glass has no shape
+   and the nav's segmented control shows its three copies of the labels side by side
+   ("HomeExperimentsTransitHomeExperiments…"). Pages now appear before their JavaScript loads
+   (.page-fade-in), so the two header bars stay hidden until the header has mounted, which
+   sets data-glass-ready on <html>, and then fade in. visibility keeps their space, so
+   nothing moves when they appear. It's a transition, not an animation, so it only plays
+   when the flag first appears, not again on every page change (each page has its own header).
+   📖 Learn: hydration, why server-rendered HTML can look different until JavaScript runs */
+.desktop-bar,
+.mobile-bar {
+  transition: opacity 200ms ease-out;
+}
+html:not([data-glass-ready]) :is(.desktop-bar, .mobile-bar) {
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-bar,
+  .mobile-bar { transition: none; }
+}
+
 .desktop-bar {
   flex: 1;
   height: 100%;
