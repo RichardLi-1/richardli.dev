@@ -1,5 +1,6 @@
 ---
 title: Modernizing engineering at the Bike Parking Alliance of Toronto
+page-title: Modernizing Engineering at BPAT
 description: How a WhatsApp integration lets anyone on the Bike Parking Alliance of Toronto team edit bpat.ca and see changes live within minutes.
 link: BPAT website | https://bpat.ca/
 hero: /images/projects/experiments/bpat-site.jpg

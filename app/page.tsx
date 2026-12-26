@@ -49,7 +49,7 @@ const currently_more = [
 ]
 
 const previously = [
-  { image: "/logos/hack-the-north-64.webp", text: "Transportation @ Hack the North" },
+  { image: "/logos/hack-the-north-64.webp", text: "Organizer @ Hack the North" },
   { image: "/logos/safuture-64.webp", text: "Engineering @ SaFuture Inc." },
 ]
 

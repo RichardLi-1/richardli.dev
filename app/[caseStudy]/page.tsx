@@ -22,7 +22,8 @@ type Props = { params: Promise<{ caseStudy: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const study = readCaseStudy((await params).caseStudy)
-  return study ? { title: study.title, description: study.description } : {}
+  // The tab title can differ from the heading: "AMD" in the tab, a full sentence on the page
+  return study ? { title: study.pageTitle ?? study.title, description: study.description } : {}
 }
 
 export default async function CaseStudyPage({ params }: Props) {

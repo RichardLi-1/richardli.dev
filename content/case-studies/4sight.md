@@ -1,5 +1,6 @@
 ---
 title: 4Sight
+page-title: 4sight
 subtitle: Project, 2025
 logo: /images/projects/4sight/logo.png
 logo-alt: 4Sight project logo

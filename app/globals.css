@@ -489,23 +489,22 @@ h3 {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden; /* the window runs off the right and bottom edges; this crops it there */
+  overflow: hidden; /* the window runs off the bottom edge; this crops it there */
   background: var(--window-backdrop);
 }
 .window-frame {
   --bar: clamp(14px, 4cqw, 26px); /* title bar height */
   --gap: 8cqmin; /* space between the window and the backdrop's top and left edges */
   --radius: clamp(6px, 1.4cqw, 12px);
-  /* Pinned to the top-left corner, with a gap there, and running off the right and bottom
-     edges, as if a bigger window carried on past the card. Its width goes past the right
-     edge by its own corner radius, so the card crops that side square instead of showing a
-     rounded corner. Its height follows the media's shape, and at this width that always
-     ends below the card's bottom edge too (on a 16:9 card the window comes out about 0.6 of
-     the card's width tall, with only about 0.52 of room). */
+  /* The same gap on the left, right and top, and none at the bottom: the window runs off
+     the card's bottom edge, which crops it. Its height follows the media's shape, and at
+     this width that always ends below the card (on a 16:9 card the media alone is about
+     0.55 of the card's width tall, with about 0.49 of room), so about 90% of the video's
+     height shows: far more than when the window also ran off the right. */
   position: absolute;
   top: var(--gap);
   left: var(--gap);
-  width: calc(100cqw - var(--gap) + var(--radius));
+  width: calc(100cqw - 2 * var(--gap));
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--card-bg);
@@ -646,7 +645,7 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
+  --hdr-cursor: 0.22; /* light mode's pointer dot as light, laid on the page: about 1.5x white (0.3 was too bright) */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {

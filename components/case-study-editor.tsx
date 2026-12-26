@@ -4,10 +4,12 @@
 // You edit the page itself: it's drawn by the same layout visitors see
 // (components/case-study-view.tsx), which calls the hooks below to make each piece
 // editable. Click text to edit it; hover a block for its controls; the floating bar at the
-// bottom has save status, undo, settings, the Markdown view, and Publish.
+// bottom has save status, undo, settings, the Markdown view, Save draft and Push to git.
 //
 // Drafts and publishing: every change autosaves to a draft (content/case-studies/.drafts/,
-// ignored by git). Only Publish writes the real file, which is what git and the site see.
+// ignored by git). "Save draft" writes the real file (content/case-studies/<id>.md) on this
+// Mac, and "Push to git" sends it to GitHub's main, which Vercel deploys: three steps, so
+// nothing reaches the live site by accident.
 //
 // The whole case study lives in one piece of React state. Every edit makes a new copy with
 // the change (never changing the old one in place), which is what lets React notice and
@@ -142,7 +144,7 @@ async function api(body: unknown): Promise<Record<string, unknown> & { error?: s
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, onDone, autoStart, onAutoStarted }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
   value: string
   display: ReactNode
   placeholder: string
@@ -154,6 +156,7 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
   onDone?: () => void // editing finished (clicked away, Enter or Escape)
   autoStart?: boolean // open for typing straight away, with the text selected (a new section's title)
   onAutoStarted?: () => void
+  onSlash?: (choice: AddChoice, before: string) => void // paragraphs only: "/" opens the add menu
 }) {
   const [editing, setEditing] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -184,20 +187,66 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
     setEditing(true)
   }
 
+  // ── The "/" menu (paragraphs only) ──
+  // Open while the text just before the cursor is "/" plus letters, at the very start or after
+  // a space: "/", "/co", "Some text /img". `start` is where the "/" is, so picking can remove it.
+  // 📖 Learn: textarea selectionStart (the cursor's position in the text)
+  const [slash, setSlash] = useState<{ query: string; start: number; above: boolean } | null>(null)
+  const [pick, setPick] = useState(0) // which match Enter would choose
+  const matches = slash ? ADD_CHOICES.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(slash.query.toLowerCase())) : []
+  const checkSlash = (el: HTMLTextAreaElement) => {
+    if (!onSlash) return
+    const upToCursor = el.value.slice(0, el.selectionStart)
+    const m = upToCursor.match(/(^|\s)\/([a-z0-9]*)$/i)
+    const above = window.innerHeight - el.getBoundingClientRect().bottom < MENU_ROOM // too close to the bottom: open upward
+    setSlash(m ? { query: m[2], start: upToCursor.length - m[2].length - 1, above } : null)
+    setPick(0)
+  }
+  const choose = (choice: AddChoice) => {
+    if (!slash || !onSlash) return
+    const cursor = ref.current?.selectionStart ?? value.length
+    const before = value.slice(0, slash.start) + value.slice(cursor) // the text without "/word"
+    setSlash(null)
+    setEditing(false)
+    onSlash(choice, before)
+  }
+
   if (editing) {
-    return (
+    const box = (
       <textarea
         ref={ref}
         autoFocus
         rows={1}
         value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, " "))}
+        placeholder={onSlash ? `${placeholder}, or type / to add a block` : placeholder}
+        onChange={(e) => {
+          onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, " "))
+          checkSlash(e.target)
+        }}
         onBlur={() => {
+          setSlash(null)
           setEditing(false)
           onDone?.()
         }}
         onKeyDown={(e) => {
+          // While the "/" menu is open, the arrow keys, Enter and Escape belong to it
+          if (slash && matches.length) {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault()
+              setPick((p) => (p + (e.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length)
+              return
+            }
+            if (e.key === "Enter") {
+              e.preventDefault()
+              choose(matches[Math.min(pick, matches.length - 1)].choice)
+              return
+            }
+            if (e.key === "Escape") {
+              e.preventDefault()
+              setSlash(null)
+              return
+            }
+          }
           if (e.key === "Escape" || (!multiline && e.key === "Enter")) {
             e.preventDefault()
             e.currentTarget.blur()
@@ -206,6 +255,36 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
         className={`${block ? "block" : "inline-block align-top"} w-full resize-none rounded-md px-1 -mx-1 outline outline-1 outline-[var(--text-4)] ${mono ? "font-mono text-sm" : ""}`}
         style={{ font: mono ? undefined : "inherit", color: "inherit", letterSpacing: "inherit", lineHeight: "inherit", background: "var(--surface)" }}
       />
+    )
+    if (!onSlash) return box
+    // Paragraphs: the box plus the "/" menu under it (the wrapper gives the menu its position)
+    return (
+      <span className="relative inline-block w-full align-top">
+        {box}
+        {slash && matches.length > 0 && (
+          <span className={`absolute left-0 z-[80] grid max-h-[50vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg ${slash.above ? "bottom-full mb-1" : "top-full mt-1"}`} style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
+            {matches.map(({ choice, label, hint, Icon }, i) => (
+              <button
+                key={label}
+                className="flex items-start gap-2.5 rounded px-2 py-1.5 text-left"
+                style={{ background: i === pick ? "var(--surface-hover)" : undefined, font: "initial", fontFamily: "var(--font-ui)" }}
+                // mousedown + preventDefault: picking with the mouse mustn't blur the text box first
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  choose(choice)
+                }}
+                onMouseEnter={() => setPick(i)}
+              >
+                <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--text-3)" }} />
+                <span>
+                  <span className="block text-sm" style={{ color: "var(--text)" }}>{label}</span>
+                  <span className="block text-xs" style={{ color: "var(--text-3)" }}>{hint}</span>
+                </span>
+              </button>
+            ))}
+          </span>
+        )}
+      </span>
     )
   }
   const Tag = block ? "div" : "span"
@@ -406,27 +485,32 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
 /** What the add menu can add: a block, or a new section (which isn't a block: it's a big heading that starts a new entry in the left table of contents). */
 type AddChoice = { kind: "block"; type: BlockType; ordered?: boolean } | { kind: "section" }
 
-const ADD_CHOICES: { choice: AddChoice; label: string; hint: string; Icon: LucideIcon }[] = [
-  { choice: { kind: "block", type: "paragraph" }, label: "Paragraph", hint: "Text. **bold** and [links](…) work", Icon: Pilcrow },
-  { choice: { kind: "block", type: "subheading" }, label: "Subheading", hint: "A smaller heading inside this section", Icon: Heading2 },
-  { choice: { kind: "section" }, label: "New section", hint: "A big heading, listed in the left table of contents", Icon: BookmarkPlus },
-  { choice: { kind: "block", type: "image" }, label: "Image", hint: "Or drop image files onto the page", Icon: ImageIcon },
-  { choice: { kind: "block", type: "video" }, label: "Video", hint: "A looping video file", Icon: Film },
-  { choice: { kind: "block", type: "embed" }, label: "YouTube", hint: "A YouTube or Vimeo player", Icon: MonitorPlay },
-  { choice: { kind: "block", type: "list" }, label: "Bulleted list", hint: "One item per line", Icon: List },
-  { choice: { kind: "block", type: "list", ordered: true }, label: "Numbered list", hint: "1, 2, 3, one item per line", Icon: ListOrdered },
-  { choice: { kind: "block", type: "quote" }, label: "Quote", hint: "With who said it", Icon: Quote },
-  { choice: { kind: "block", type: "code" }, label: "Code", hint: "With syntax colours", Icon: Code },
-  { choice: { kind: "block", type: "note" }, label: "Note", hint: "A quieter line, e.g. \"More coming soon\"", Icon: StickyNote },
-  { choice: { kind: "block", type: "custom" }, label: "Custom", hint: "A hand-coded piece, like an animation", Icon: Puzzle },
+const ADD_CHOICES: { choice: AddChoice; label: string; hint: string; Icon: LucideIcon; keywords: string }[] = [
+  { choice: { kind: "block", type: "paragraph" }, label: "Paragraph", hint: "Text. **bold** and [links](…) work", Icon: Pilcrow, keywords: "text p" },
+  { choice: { kind: "block", type: "subheading" }, label: "Subheading", hint: "A smaller heading inside this section", Icon: Heading2, keywords: "heading h3 title" },
+  { choice: { kind: "section" }, label: "New section", hint: "A big heading, listed in the left table of contents", Icon: BookmarkPlus, keywords: "heading h2 chapter" },
+  { choice: { kind: "block", type: "image" }, label: "Image", hint: "Or drop image files onto the page", Icon: ImageIcon, keywords: "img picture photo screenshot" },
+  { choice: { kind: "block", type: "video" }, label: "Video", hint: "A looping video file", Icon: Film, keywords: "mp4 movie clip" },
+  { choice: { kind: "block", type: "embed" }, label: "YouTube", hint: "A YouTube or Vimeo player", Icon: MonitorPlay, keywords: "vimeo embed player" },
+  { choice: { kind: "block", type: "list" }, label: "Bulleted list", hint: "One item per line", Icon: List, keywords: "bullets ul" },
+  { choice: { kind: "block", type: "list", ordered: true }, label: "Numbered list", hint: "1, 2, 3, one item per line", Icon: ListOrdered, keywords: "ordered ol steps" },
+  { choice: { kind: "block", type: "quote" }, label: "Quote", hint: "With who said it", Icon: Quote, keywords: "blockquote testimonial" },
+  { choice: { kind: "block", type: "code" }, label: "Code", hint: "With syntax colours", Icon: Code, keywords: "snippet program script" },
+  { choice: { kind: "block", type: "note" }, label: "Note", hint: "A quieter line, e.g. \"More coming soon\"", Icon: StickyNote, keywords: "aside callout muted" },
+  { choice: { kind: "block", type: "custom" }, label: "Custom", hint: "A hand-coded piece, like an animation", Icon: Puzzle, keywords: "animation component" },
 ]
 
 /**
  * A "+" button and the menu it opens. `look` picks the button: a small icon (beside a block),
  * a labelled chip (end of a section), or a round one (on the line between two blocks).
  */
+// A menu is about 600px tall. With less room than this under its button it opens upward
+// instead, or its last items would hide behind the floating bar at the bottom of the screen.
+const MENU_ROOM = 420
+
 function AddMenu({ onAdd, look, title }: { onAdd: (choice: AddChoice) => void; look: "icon" | "chip" | "round"; title: string }) {
   const [open, setOpen] = useState(false)
+  const [above, setAbove] = useState(false) // open upward (not enough room below)
   // Escape closes the menu, as it would any menu
   useEffect(() => {
     if (!open) return
@@ -440,12 +524,21 @@ function AddMenu({ onAdd, look, title }: { onAdd: (choice: AddChoice) => void; l
     : iconButton
   return (
     <span className="relative inline-block">
-      <button className={button} onClick={() => setOpen((o) => !o)} aria-label={title} aria-expanded={open} title={title}>
+      <button
+        className={button}
+        onClick={(e) => {
+          setAbove(window.innerHeight - e.currentTarget.getBoundingClientRect().bottom < MENU_ROOM)
+          setOpen((o) => !o)
+        }}
+        aria-label={title}
+        aria-expanded={open}
+        title={title}
+      >
         <Plus className="h-3.5 w-3.5" />{look === "chip" && "Add a block or section"}
       </button>
       {open && (
         <span
-          className="absolute left-0 top-full z-40 mt-1 grid max-h-[60vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg"
+          className={`absolute left-0 z-[80] grid max-h-[60vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg ${above ? "bottom-full mb-1" : "top-full mt-1"}`}
           style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}
           onMouseLeave={() => setOpen(false)}
         >
@@ -505,13 +598,15 @@ function DropLine({ show }: { show: boolean }) {
 
 // ── The editor ───────────────────────────────────────────────────────────────
 
-export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, handBuilt }: { initial: CaseStudy; publishedMarkdown: string | null; handBuilt: boolean }) {
+export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, pushedMarkdown: pushedAtStart, handBuilt }: { initial: CaseStudy; publishedMarkdown: string | null; pushedMarkdown: string | null; handBuilt: boolean }) {
   const router = useRouter()
   const [study, setStudy] = useState<CaseStudy>(initial)
-  const [published, setPublished] = useState(publishedAtStart) // the published file's text, or null if never published
+  const [published, setPublished] = useState(publishedAtStart) // the saved file's text, or null if never saved
+  const [pushed, setPushed] = useState(pushedAtStart) // the file as it is on GitHub's main, or null if never pushed
+  const [pushLink, setPushLink] = useState("") // the commit on GitHub, after a push from here
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [problem, setProblem] = useState("")
-  const [panel, setPanel] = useState<"settings" | "markdown" | "publish" | null>(null)
+  const [panel, setPanel] = useState<"settings" | "markdown" | "publish" | "push" | null>(null)
   const [drag, setDrag] = useState<DragItem | null>(null)
   const [drop, setDrop] = useState<DropSpot | null>(null)
   const dragRef = useRef<DragItem | null>(null)
@@ -563,8 +658,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
    * At the very top of a section there's nothing above to keep, so it goes in front instead,
    * and `section` past the last one adds it at the end. Its title opens ready to type over.
    */
-  const addSection = (section: number, at: number) => {
-    const all = study.sections
+  const addSection = (section: number, at: number, from: Section[] = study.sections) => {
+    const all = from
     let id = "new-section"
     for (let n = 2; all.some((s) => s.id === id); n++) id = `new-section-${n}`
     const fresh = (blocks: Block[]): Section => ({ id, title: "New section", blocks: blocks.length ? blocks : [emptyBlock("paragraph")] })
@@ -591,6 +686,38 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
     const block = emptyBlock(choice.type)
     const added = block.type === "list" && choice.ordered ? { ...block, ordered: true } : block
     setBlocks(section, (all) => [...all.slice(0, at), added, ...all.slice(at)])
+    openForTyping(section, at, added)
+  }
+
+  /** A new text-like block opens ready to type (and to type "/" in); images and videos don't. */
+  const openForTyping = (section: number, index: number, block: Block) => {
+    const field = block.type === "list" ? "items" : block.type === "code" ? "code" : ["paragraph", "subheading", "quote", "note"].includes(block.type) ? "text" : null
+    if (field) setAutoEdit(`sections.${section}.blocks.${index}.${field}`)
+  }
+
+  /** True for a paragraph block's text: the one place typing "/" opens the add menu (in code, a "/" is just a slash). */
+  const isParagraphText = (path: Path) =>
+    path.length === 5 && path[0] === "sections" && path[2] === "blocks" && path[4] === "text" &&
+    study.sections[path[1] as number]?.blocks[path[3] as number]?.type === "paragraph"
+
+  /**
+   * What "/" picked while typing in a paragraph. `before` is the paragraph's text without the
+   * "/word" that opened the menu. An empty paragraph turns into the new block; one with text
+   * keeps it, and the new block goes right below. All in one change, so one Undo takes it back.
+   */
+  const slashAdd = (section: number, index: number, choice: AddChoice, before: string) => {
+    const blocks = study.sections[section].blocks
+    const keep = before.trim() !== ""
+    const kept = keep
+      ? blocks.map((b, i) => (i === index && b.type === "paragraph" ? { ...b, text: before.trimEnd() } : b))
+      : blocks.filter((_, i) => i !== index)
+    const at = keep ? index + 1 : index
+    const sections = study.sections.map((s, i) => (i === section ? { ...s, blocks: kept } : s))
+    if (choice.kind === "section") return addSection(section, at, sections)
+    const block = emptyBlock(choice.type)
+    const added = block.type === "list" && choice.ordered ? { ...block, ordered: true } : block
+    setSections(() => sections.map((s, i) => (i === section ? { ...s, blocks: [...kept.slice(0, at), added, ...kept.slice(at)] } : s)))
+    openForTyping(section, at, added)
   }
 
   /**
@@ -775,6 +902,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           onDone={() => change((s) => anchorFromTitle(s, path), false)}
           autoStart={path.join(".") === autoEdit}
           onAutoStarted={() => setAutoEdit(null)}
+          onSlash={isParagraphText(path) ? (choice, before) => slashAdd(path[1] as number, path[3] as number, choice, before) : undefined}
         />
       )
     },
@@ -870,37 +998,49 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
     details: () => <DetailsEditor details={study.details ?? []} onStart={remember} onChange={(details, undoable) => change((s) => ({ ...s, details }), undoable)} />,
   }
 
-  // ── Publishing ──
+  // ── Save draft and Push to git ──
+  // "Save draft" (the old Publish) writes the real file; "Push to git" sends it to GitHub.
+  const unpushed = published !== null && published !== pushed
   const publish = async () => {
-    const saved = await api({ action: "save", study }) // make sure the draft is the very latest
+    const saved = await api({ action: "save", study }) // make sure the autosave is the very latest
     const result = saved.error ? saved : await api({ action: "publish", id: study.id })
     if (result.error) return setProblem(result.error)
     setPublished(toMarkdown(result.study as CaseStudy))
     setPanel(null)
     setProblem("")
   }
+  const push = async () => {
+    const result = await api({ action: "push", id: study.id, title: study.pageTitle ?? study.title })
+    if (result.error) return setProblem(result.error)
+    setPushed(published) // what was pushed is the saved file
+    setPushLink(typeof result.url === "string" ? result.url : "")
+    setPanel(null)
+    setProblem("")
+  }
   const discard = async () => {
-    if (!confirm(published === null ? "Delete this unpublished case study?" : "Throw away every unpublished change?")) return
+    if (!confirm(published === null ? "Delete this case study? It was never saved." : "Throw away every change since the last save?")) return
     const result = await api({ action: "discard", id: study.id })
     if (result.error) return setProblem(result.error)
     if (published === null) router.push("/edit")
-    else window.location.reload() // load the published version back in
+    else window.location.reload() // load the saved version back in
   }
 
   const status =
     uploading ? uploading
-    : problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't save"}</span>
-    : saveState === "saving" ? "Saving draft…"
-    : !unpublished ? "Published"
-    : published === null ? "Draft, never published"
-    : "Draft saved, not published"
+    : problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't autosave"}</span>
+    : saveState === "saving" ? "Autosaving…"
+    : unpublished ? (published === null ? "Autosaved, never saved" : "Autosaved, not saved")
+    : unpushed ? "Saved, not pushed"
+    : pushLink ? <a href={pushLink} target="_blank" rel="noreferrer" className="underline">Pushed: live in about 2 minutes</a>
+    : "Saved and pushed"
 
   return (
     <>
       <CaseStudyView study={study} edit={hooks} />
 
       {/* ── Floating bar ── */}
-      <div data-agent-ignore className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-xl border px-3 py-2 text-sm shadow-xl" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
+      {/* whitespace-nowrap: with Save draft and Push to git the bar got wide enough that labels wrapped */}
+      <div data-agent-ignore className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm shadow-xl" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
         <a href="/edit" className="hover:underline" style={{ color: "var(--text-3)" }}>All case studies</a>
         <span className="max-w-[24rem] truncate px-2 text-xs" style={{ color: "var(--text-3)" }} title={handBuilt ? `The live page is still the hand-built app/${study.id}/page.tsx` : undefined}>
           {status}{handBuilt ? " · live page still hand-built" : ""}
@@ -911,7 +1051,16 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         {/* The draft as visitors will see it, in a new tab (waits for the autosave first) */}
         <button className={chip} onClick={async () => { await api({ action: "save", study }); window.open(`/edit/view/${study.id}`, "_blank") }}>View</button>
         {unpublished && <button className={chip} onClick={discard}>Discard</button>}
-        <button className="rounded-md px-3 py-1 text-sm disabled:opacity-40" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={!unpublished} onClick={() => setPanel("publish")}>Publish…</button>
+        <button className={chip} disabled={!unpublished} onClick={() => setPanel("publish")} title="Writes the case study's file on this Mac (not live yet)">Save draft…</button>
+        <button
+          className="rounded-md px-3 py-1 text-sm disabled:opacity-40"
+          style={{ background: "var(--text)", color: "var(--bg)" }}
+          disabled={!unpushed}
+          onClick={() => setPanel("push")}
+          title={unpublished ? "Pushes the last saved draft: save first to include your newest edits" : "Sends the saved file to GitHub, which puts it live"}
+        >
+          Push to git…
+        </button>
       </div>
 
       {panel === "settings" && <SettingsSheet study={study} onClose={() => setPanel(null)} onChange={(next) => change(() => next, false)} onStart={remember} />}
@@ -921,8 +1070,33 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         </Sheet>
       )}
       {panel === "publish" && (
-        <Sheet title="Publish" onClose={() => setPanel(null)}>
-          <PublishReview before={published ?? ""} after={markdown} isNew={published === null} handBuilt={handBuilt} id={study.id} onPublish={publish} problem={problem} />
+        <Sheet title="Save draft" onClose={() => setPanel(null)}>
+          <ChangeReview
+            before={published ?? ""}
+            after={markdown}
+            file={`content/case-studies/${study.id}.md`}
+            isNew={published === null}
+            note={`Saving writes the file on this Mac. Nothing goes live until you Push to git${handBuilt ? `, and the hand-built app/${study.id}/page.tsx shows instead until it's deleted` : ""}.`}
+            action="Save draft"
+            busyAction="Saving…"
+            onConfirm={publish}
+            problem={problem}
+          />
+        </Sheet>
+      )}
+      {panel === "push" && (
+        <Sheet title="Push to git" onClose={() => setPanel(null)}>
+          <ChangeReview
+            before={pushed ?? ""}
+            after={published ?? ""}
+            file={`content/case-studies/${study.id}.md`}
+            isNew={pushed === null}
+            note={`Sends the saved file, and any images or videos uploaded for this case study, to GitHub's main branch. Vercel then puts it live, in about 2 minutes. Nothing else in this folder goes with it.${unpublished ? " Your newest edits aren't saved yet, so they stay behind: save first to include them." : ""}`}
+            action="Push to git"
+            busyAction="Pushing…"
+            onConfirm={push}
+            problem={problem}
+          />
         </Sheet>
       )}
     </>
@@ -1026,6 +1200,10 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
     <Sheet title="Page settings" onClose={onClose}>
       <div className="space-y-5 text-sm" onFocus={onStart}>
         <label className="block">
+          {label("Browser tab title (leave empty to use the page's heading)")}
+          <input className={field} value={study.pageTitle ?? ""} placeholder={study.title} onChange={(e) => onChange({ ...study, pageTitle: e.target.value || undefined })} />
+        </label>
+        <label className="block">
           {label("Description, for search results and link previews")}
           <textarea className={`${field} resize-none`} rows={3} value={study.description ?? ""} onChange={(e) => onChange({ ...study, description: e.target.value })} />
         </label>
@@ -1091,7 +1269,18 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
   )
 }
 
-function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem }: { before: string; after: string; isNew: boolean; handBuilt: boolean; id: string; onPublish: () => Promise<void>; problem: string }) {
+/** What a step will change in the file, as a diff, with a button to go ahead. Used by both Save draft and Push to git. */
+function ChangeReview({ before, after, file, isNew, note, action, busyAction, onConfirm, problem }: {
+  before: string
+  after: string
+  file: string
+  isNew: boolean
+  note: string
+  action: string
+  busyAction: string
+  onConfirm: () => Promise<void>
+  problem: string
+}) {
   const lines = useMemo(() => diffLines(before, after), [before, after])
   const added = lines.filter((l) => l.kind === "+").length
   const removed = lines.filter((l) => l.kind === "-").length
@@ -1104,9 +1293,7 @@ function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem
   return (
     <div className="space-y-4 text-sm">
       <p style={{ color: "var(--text-2)" }}>
-        {isNew ? `Creates content/case-studies/${id}.md.` : `Updates content/case-studies/${id}.md: ${added} line${added === 1 ? "" : "s"} added, ${removed} removed.`}{" "}
-        Publishing writes the file git sees. To put it on the live site, commit and push it like any other change
-        {handBuilt ? `, and delete the hand-built app/${id}/page.tsx, which shows instead until then` : ""}.
+        {isNew ? `Creates ${file}.` : `Changes ${file}: ${added} line${added === 1 ? "" : "s"} added, ${removed} removed.`} {note}
       </p>
       <pre className="overflow-x-auto rounded-lg border p-2 text-[11px] leading-relaxed" style={{ borderColor: "var(--border-2)", fontFamily: "ui-monospace, monospace" }}>
         {lines.map((l, i) =>
@@ -1118,8 +1305,8 @@ function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem
         )}
       </pre>
       {problem && <p style={danger}>{problem}</p>}
-      <button className="rounded-md px-3 py-1.5 text-sm" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={busy} onClick={async () => { setBusy(true); await onPublish(); setBusy(false) }}>
-        {busy ? "Publishing…" : "Publish"}
+      <button className="rounded-md px-3 py-1.5 text-sm" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); setBusy(false) }}>
+        {busy ? busyAction : action}
       </button>
     </div>
   )
