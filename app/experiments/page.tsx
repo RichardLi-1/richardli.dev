@@ -107,8 +107,17 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
 // downloaded the whole file (13 MB for the bike-share map) the moment the page
 // opened, competing with the images above it. preload="none" fetches nothing
 // until it comes within 200px of the screen; then it plays, and it pauses when it
-// leaves. The poster shows until the first frame, as before.
-// 📖 Learn: IntersectionObserver (rootMargin), <video preload>
+// leaves.
+//
+// The poster (the still shown until the first frame) is an ExperimentImage underneath
+// the video rather than the video's `poster` attribute. WHY: browsers download a poster
+// attribute straight away, at full size, as the very first image of the page (the
+// 136 KB bike-share JPEG, even on phones where this card is the last one), and it
+// competed with the cards above it. As an ExperimentImage it loads lazily, as a resized
+// WebP (about 50 KB), with the same shimmer and reserved shape as every other card.
+// A <video> with no poster draws nothing until it has a frame, so the image shows
+// through until the video starts playing over it.
+// 📖 Learn: IntersectionObserver (rootMargin), <video preload>, <video poster>
 function ExperimentVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null)
 
@@ -126,19 +135,35 @@ function ExperimentVideo({ src, poster, label }: { src: string; poster?: string;
     return () => observer.disconnect()
   }, [src])
 
-  return (
+  const video = (
     // muted + playsInline are both required for playing from code on iOS Safari
     <video
       ref={ref}
       src={src}
       aria-label={label} // what screen readers announce (the card's title may be hidden)
-      poster={poster}
       preload="none"
       muted
       loop
       playsInline
-      style={{ display: "block", width: "100%", height: "auto" }}
+      style={
+        poster
+          ? // Laid over the poster image, exactly its size (the video and the poster are both 16:9;
+            // objectFit cover just guards against a pixel of difference)
+            { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }
+          : { display: "block", width: "100%", height: "auto" }
+      }
     />
+  )
+
+  // No poster: just the video, sized by its own frames
+  if (!poster) return video
+
+  return (
+    <div style={{ position: "relative" }}>
+      {/* alt="" because the video already carries the label for screen readers */}
+      <ExperimentImage src={poster} alt="" />
+      {video}
+    </div>
   )
 }
 
