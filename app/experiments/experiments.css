@@ -1,0 +1,41 @@
+/* Styles only the experiments page uses (imported by app/experiments/layout.tsx,
+   the same way app/transit/fanning/layout.tsx brings in its own CSS). */
+
+/* ── Card hover: a small Apple-style expand ─────────────────────────────────
+   Hovering a card grows it by 2%: fast at first, then slowly settling, like the
+   cards on apple.com. The same curve runs in reverse when the pointer leaves,
+   because the transition lives on the card itself, not only on :hover.
+
+   The curve is an exponential ease-out: progress = 1 - 2^(-10t), divided by its
+   value at t = 1 (0.99902) so it ends at exactly 1. WHY linear() and not a
+   cubic-bezier(): a bezier can only approximate that shape, while linear()
+   draws it straight from sample points. Each number below is how far along the
+   animation is (0 = start, 1 = done) at evenly spaced moments: every 5% of the
+   time, 21 points. The browser joins the dots with straight lines, which is
+   invisible on a 2% scale. The first step already covers 29% of the way (the
+   fast start) and the last ten steps share the final 3% (the slow finish).
+
+   To change the feel: a bigger number than 10 starts faster and settles
+   sooner, a smaller one is gentler. Regenerate the points in the browser
+   console with:
+     Array.from({ length: 21 }, (_, i) => +((1 - 2 ** (-10 * i / 20)) / (1 - 2 ** -10)).toFixed(4)).join(", ")
+   Browsers without linear() (Safari before 17.2) skip the animation and the
+   card simply snaps to its hover size.
+   📖 Learn: CSS linear() easing */
+.experiment-card {
+  --ease-out-expo: linear(0, 0.2932, 0.5005, 0.6471, 0.7507, 0.824, 0.8759, 0.9125, 0.9384, 0.9567, 0.9697, 0.9789, 0.9853, 0.9899, 0.9932, 0.9954, 0.9971, 0.9982, 0.999, 0.9996, 1);
+  /* transform only: the browser can animate it without redoing the page layout,
+     so the columns around the card never move */
+  transition: transform 450ms var(--ease-out-expo);
+}
+
+/* (hover: hover) = only devices with a real mouse or trackpad. On phones a tap
+   counts as a hover and stays stuck until you tap somewhere else, which would
+   leave the card enlarged. prefers-reduced-motion: no-preference = skip it for
+   visitors who ask their OS for less motion.
+   📖 Learn: @media (hover: hover), prefers-reduced-motion */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .experiment-card:hover {
+    transform: scale(1.02);
+  }
+}

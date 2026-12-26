@@ -47,9 +47,25 @@ function OrbVisual() {
 // then the image fades in. Knowing the shape up front (IMAGE_SIZES) is what keeps the masonry
 // columns from jumping as images arrive. Images with no known size (outside public/images/projects)
 // get a 16:10 box that gives way to the real shape on load.
-// How wide a card is, for picking an image file: one column on phones and small tablets,
-// two from 832px wide, three from 1224px (the `columns: "360px 3"` gallery below).
-const CARD_SIZES = "(max-width: 831px) 100vw, (max-width: 1223px) 50vw, 33vw"
+// How wide a card is, for picking an image file. The gallery below is CSS columns at least
+// 360px wide with 32px gaps (`columns: "360px 3"`), inside the page's side padding: 16px a
+// side on phones, 40px from 768px (`px-[var(--page-gutter)] md:px-10` on <main>). So:
+//   up to 767px:   one column   = the window minus 2 × 16px
+//   768 to 831px:  one column   = the window minus 2 × 40px
+//   832 to 1223px: two columns  = (window - 80px padding - one 32px gap) / 2
+//   1224px and up: three        = (window - 80px padding - two 32px gaps) / 3
+// WHY exact: the browser multiplies this width by the screen's pixel density and downloads
+// the next file size up. The old "100vw / 50vw / 33vw" ignored the padding and gaps, so it
+// sometimes landed one size too big: an iPhone Pro Max got the 1920px file (1200px is
+// enough) and a 1920px wide 2x screen too. Too big only wastes bytes and too small looks
+// soft, so when unsure (e.g. a scrollbar taking width) these round up, never down.
+// 📖 Learn: the img sizes attribute with calc()
+const CARD_SIZES = [
+  "(max-width: 767px) calc(100vw - 32px)",
+  "(max-width: 831px) calc(100vw - 80px)",
+  "(max-width: 1223px) calc((100vw - 112px) / 2)",
+  "calc((100vw - 144px) / 3)",
+].join(", ")
 
 function ExperimentImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const size = IMAGE_SIZES[src]
@@ -107,8 +123,17 @@ function ExperimentImage({ src, alt, className }: { src: string; alt: string; cl
 // downloaded the whole file (13 MB for the bike-share map) the moment the page
 // opened, competing with the images above it. preload="none" fetches nothing
 // until it comes within 200px of the screen; then it plays, and it pauses when it
-// leaves. The poster shows until the first frame, as before.
-// 📖 Learn: IntersectionObserver (rootMargin), <video preload>
+// leaves.
+//
+// The poster (the still shown until the first frame) is an ExperimentImage underneath
+// the video rather than the video's `poster` attribute. WHY: browsers download a poster
+// attribute straight away, at full size, as the very first image of the page (the
+// 136 KB bike-share JPEG, even on phones where this card is the last one), and it
+// competed with the cards above it. As an ExperimentImage it loads lazily, as a resized
+// WebP (about 50 KB), with the same shimmer and reserved shape as every other card.
+// A <video> with no poster draws nothing until it has a frame, so the image shows
+// through until the video starts playing over it.
+// 📖 Learn: IntersectionObserver (rootMargin), <video preload>, <video poster>
 function ExperimentVideo({ src, poster, label }: { src: string; poster?: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null)
 
@@ -126,19 +151,35 @@ function ExperimentVideo({ src, poster, label }: { src: string; poster?: string;
     return () => observer.disconnect()
   }, [src])
 
-  return (
+  const video = (
     // muted + playsInline are both required for playing from code on iOS Safari
     <video
       ref={ref}
       src={src}
       aria-label={label} // what screen readers announce (the card's title may be hidden)
-      poster={poster}
       preload="none"
       muted
       loop
       playsInline
-      style={{ display: "block", width: "100%", height: "auto" }}
+      style={
+        poster
+          ? // Laid over the poster image, exactly its size (the video and the poster are both 16:9;
+            // objectFit cover just guards against a pixel of difference)
+            { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }
+          : { display: "block", width: "100%", height: "auto" }
+      }
     />
+  )
+
+  // No poster: just the video, sized by its own frames
+  if (!poster) return video
+
+  return (
+    <div style={{ position: "relative" }}>
+      {/* alt="" because the video already carries the label for screen readers */}
+      <ExperimentImage src={poster} alt="" />
+      {video}
+    </div>
   )
 }
 
@@ -404,7 +445,9 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
   return (
     // breakInside: avoid stops a column break from splitting one card across two columns
     // 📖 Learn: CSS break-inside (used with multi-column layout)
-    <div className="photo-card" style={{ breakInside: "avoid", marginBottom: 24 }}>
+    // experiment-card (experiments.css) = the 2% hover expand. Not .photo-card any more: its
+    // hover shrinks the card to 98%, and the Transit Planner page still uses it that way.
+    <div className="experiment-card" style={{ breakInside: "avoid", marginBottom: 24 }}>
       {experiment.link ? (
         <a
           href={experiment.link}
