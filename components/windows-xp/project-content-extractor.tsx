@@ -41,7 +41,7 @@ const projectsData: Record<string, ProjectContent> = {
     image: "/images/projects/future-forward/workshop-hero.jpeg",
     logo: "/images/projects/future-forward/logo.png",
     timeline: "Ongoing, 2024-2025",
-    tools: ["Next.js", "React", "Tailwind CSS", "YouTube API"],
+    tools: ["React", "Tailwind CSS", "YouTube API"],
     overview: [
       "Future Forward is a non-profit initiative focused on helping students discover their vocations and career paths.",
       "We provide resources, mentorship, and guidance to help young people make informed decisions about their future.",

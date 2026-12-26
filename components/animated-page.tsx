@@ -9,8 +9,8 @@ interface AnimatedPageProps {
 
 export function AnimatedPage({ children }: AnimatedPageProps) {
   // Arriving via the iOS-style open/close animation? Skip the fade-in: its
-  // overlay is already revealing the page.
-  const [isLoaded, setIsLoaded] = useState(() => isAppLaunching())
+  // overlay is already revealing the page. Read once, on the first render.
+  const [skipFade] = useState(() => isAppLaunching())
 
   useEffect(() => {
     // body uses overflow:hidden; the real scroller is .app-scroll-shell. Default
@@ -18,22 +18,13 @@ export function AnimatedPage({ children }: AnimatedPageProps) {
     // Skip resetting scroll when deep-linking to #projects so we do not wipe that jump.
     // Closing a project back into its homepage card restores the scroll
     // position itself (components/app-launch.tsx), so don't reset it here.
-    if (isAppClosing() || (typeof window !== "undefined" && window.location.hash === "#projects")) {
-      setIsLoaded(true)
-      return
-    }
+    if (isAppClosing() || (typeof window !== "undefined" && window.location.hash === "#projects")) return
     document.querySelector<HTMLElement>(".app-scroll-shell")?.scrollTo(0, 0)
     window.scrollTo(0, 0)
-    setIsLoaded(true)
   }, [])
 
-  return (
-    <div
-      className={`transition-opacity duration-700 ease-out ${
-        isLoaded ? "opacity-100" : "opacity-0"
-      }`}
-    >
-      {children}
-    </div>
-  )
+  // The fade is a CSS animation (.page-fade-in in globals.css), not a JS state
+  // change, so it starts as soon as the HTML paints instead of waiting for the
+  // page's JavaScript to load.
+  return <div className={skipFade ? undefined : "page-fade-in"}>{children}</div>
 }

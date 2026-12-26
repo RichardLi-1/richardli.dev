@@ -170,7 +170,11 @@ export function Footer() {
               style={{
                 ...base, fontSize: "14px",
                 background: "none", border: "none", cursor: "pointer", padding: 0,
-                textDecoration: "underline", textUnderlineOffset: 3,
+                // Longhand so the line can be dimmer and thinner than the text it sits under
+                textDecorationLine: "underline",
+                textDecorationColor: "var(--text-5)",
+                textDecorationThickness: "1px",
+                textUnderlineOffset: 3,
                 transition: "color 0.15s",
               }}
               onMouseEnter={e => (e.currentTarget.style.color = "var(--text-2)")}

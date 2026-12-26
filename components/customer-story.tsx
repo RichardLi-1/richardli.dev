@@ -14,7 +14,7 @@ import { mainProjects } from "@/components/mainProjects"
 // of a MacBook Pro screen at the "More Space" setting (1800px wide on the 14").
 // Kept as one full class string so Tailwind can still find it when scanning.
 // 📖 Learn: Tailwind content scanning (why class names can't be built from pieces)
-const STORY_WIDTH = "max-w-[1800px]"
+export const STORY_WIDTH = "max-w-[1800px]"
 
 export type Stat = { value: string; label: string }
 export type Quote = { text: string; name: string; role: string }
