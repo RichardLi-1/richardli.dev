@@ -625,6 +625,12 @@ html.dark {
    Nothing here applies until components/hdr-glow.tsx has checked the browser and screen
    and set <html data-hdr="on">. The media query is a second lock on the same door: it
    turns the glow off the moment the window moves to an ordinary screen.
+   Safari (iPhone and iPad so far; lib/hdr-support.ts) also gets data-hdr-browser="safari".
+   Everything here was measured in Chrome, and none of it could be measured in Safari, so
+   Safari only gets the pieces that still look right if it draws the light as plain white
+   (then a faint white fill or rim, or nothing). Left out, marked "Not in Safari" below: the
+   diagram ring, the pointer's light and the grey disc. Each of those replaces something
+   that would be lost if the light didn't come out brighter than white.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
   /* Tuned by eye on a MacBook Pro, in two rounds: the fills went 0.01x brighter each time
@@ -654,8 +660,10 @@ html.dark {
      border's colour with the bright image multiplied over it: teal × brighter-than-white gives
      a brighter teal. Laying the light on normally would wash the teal out toward grey
      (measured: multiply kept the hue, plain white at 25% turned it grey).
+     Not in Safari: WebKit has a long history of drawing layered HTML inside a <foreignObject>
+     in the wrong place, and a coloured ring away from its node would look broken.
      📖 Learn: mix-blend-mode multiply, mask-composite */
-  html[data-hdr="on"] .tpd-hdr-ring {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]) .tpd-hdr-ring {
     display: block;
     position: relative;
     box-sizing: border-box;
@@ -673,9 +681,10 @@ html.dark {
 
   /* ── A grey disc inside a glowing button (.hdr-disc, e.g. "next case study"'s arrow) ──
      Light mode: the disc's grey would sit like a hole in the button's light, so it becomes the
-     light too, at the hover strength (a touch brighter than the button around it). */
-  html[data-hdr="on"]:not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
-  html[data-hdr="on"]:not(.dark) .hdr-disc::before {
+     light too, at the hover strength (a touch brighter than the button around it).
+     Not in Safari: as plain white the disc would all but vanish. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -699,14 +708,16 @@ html.dark {
      - Its strength is a mask, not opacity: the cursor's JS owns opacity for fading in and out.
        A mask of uniformly part-transparent black keeps that share of the light.
      - Buttons with their own HDR light still hide the highlight (glows() in the JS).
+     Not in Safari (an iPad with a trackpad has this pointer): multiplied as plain white, the
+     highlight would disappear, and with it the "this is clickable" cue.
      📖 Learn: mix-blend-mode, mask-image, stacking contexts */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"] {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"] {
     background: url("/images/hdr/white-1000nits.avif");
     mix-blend-mode: multiply;
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
   }
@@ -716,13 +727,14 @@ html.dark {
      an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
      It also replaces the dark-grey version used over bright things (data-bright): in light
      mode the cream page itself counts as bright, and a dot brighter than white still shows up
-     over white. Not in dark mode, where the grey dot already reads as light. */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"] {
+     over white. Not in dark mode, where the grey dot already reads as light.
+     Not in Safari: as plain white on the cream page, the dot would be close to invisible. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"] {
     background: url("/images/hdr/white-1000nits.avif");
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
   }

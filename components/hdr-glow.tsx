@@ -2,8 +2,10 @@
 // Switches the HDR glow on (globals.css, "HDR light on the glass") by setting
 // <html data-hdr="on">, once every check passes. Draws nothing itself. Mounted from
 // layout-content.tsx after the page is idle, so it can't slow down loading.
+// In Safari it also sets data-hdr-browser="safari", which leaves out the pieces that would
+// look wrong if Safari drew the light as plain white (see "Safari" in the HDR part of globals.css).
 import { useEffect } from "react"
-import { canShowHdrGlow } from "@/lib/hdr-support"
+import { canShowHdrGlow, readSafari } from "@/lib/hdr-support"
 
 const IMAGE = "/images/hdr/white-1000nits.avif" // the same file globals.css paints with
 
@@ -54,6 +56,23 @@ async function imageIsHdr(): Promise<boolean> {
   }
 }
 
+/**
+ * Safari's version of the check above: only that the image loads and decodes. Whether Safari
+ * draws it brighter than white is WebKit's HDR images switch, already checked in readSafari.
+ * (Safari's ImageDecoder, where there is one, isn't asked: what it reports for HDR images hasn't been checked.)
+ * 📖 Learn: HTMLImageElement.decode()
+ */
+async function imageLoads(): Promise<boolean> {
+  try {
+    const image = new Image()
+    image.src = IMAGE
+    await image.decode() // throws if the file is missing or can't be decoded
+    return image.naturalWidth > 0
+  } catch {
+    return false
+  }
+}
+
 export function HdrGlow() {
   useEffect(() => {
     const html = document.documentElement
@@ -65,6 +84,11 @@ export function HdrGlow() {
       userAgentData?: { brands: { brand: string; version: string }[]; mobile: boolean; platform: string }
       deviceMemory?: number
     }
+    // In Safari, the dynamic-range-limit property exists only while WebKit's HDR images switch
+    // is on (WebKit ties both to one setting), so asking whether it's supported asks whether
+    // that switch is on. Neither this nor the user agent changes while the page is open.
+    // 📖 Learn: CSS.supports(), the dynamic-range-limit property
+    const safari = readSafari(navigator.userAgent, navigator.maxTouchPoints, CSS.supports("dynamic-range-limit", "no-limit"))
     const allowed = () =>
       canShowHdrGlow({
         hdrScreen: hdrScreen.matches,
@@ -73,6 +97,7 @@ export function HdrGlow() {
         mobile: nav.userAgentData?.mobile ?? false,
         memoryGB: nav.deviceMemory,
         wantsPlainer: plainer.some((q) => q.matches),
+        safari,
       })
 
     let gone = false
@@ -86,12 +111,13 @@ export function HdrGlow() {
     }
     const off = () => {
       delete html.dataset.hdr
+      delete html.dataset.hdrBrowser
       settled()
     }
     const update = async () => {
       if (!allowed()) return off()
       if (html.dataset.hdr) return
-      imageOk ??= await imageIsHdr()
+      imageOk ??= await (safari ? imageLoads() : imageIsHdr())
       // Ask again: the window may have moved to another screen while the image loaded
       if (gone || !imageOk || !allowed() || html.dataset.hdr) return
       try {
@@ -99,6 +125,9 @@ export function HdrGlow() {
       } catch {
         return
       }
+      // Before data-hdr, so Safari never gets the full set of lights, even for one frame.
+      // 📖 Learn: dataset (hdrBrowser here is the data-hdr-browser attribute)
+      if (safari) html.dataset.hdrBrowser = "safari"
       html.dataset.hdr = "on"
       stableTimer = window.setTimeout(settled, STABLE_AFTER_MS)
     }
