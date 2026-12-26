@@ -1,5 +1,6 @@
 ---
 title: Designing the agent context layer and optimizing inference at AMD
+page-title: AMD
 subtitle: Dec 25, 2026
 hero-custom: amd-horizon
 below-banner: amd-nda-notice

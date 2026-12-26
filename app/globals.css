@@ -60,6 +60,7 @@
   --cursor-alpha: 0.5;
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
+  --cursor-glass-alpha: 0.2; /* the glass bead's tint (.ipad-cursor-lens): lighter than the flat dot, so the bent page shows */
   /* Agent orb (components/agent-orb.tsx): monochrome, after iOS 27's Siri, which
      is a dark capsule lit by bright white light. Dark in both themes (iOS 27's
      Siri has no light mode), so these aren't redefined under .light. */
@@ -111,6 +112,7 @@
   --cursor-alpha: 0.42;
   --cursor-beam-alpha: 0.85;
   --cursor-platter-alpha: 0.1;
+  --cursor-glass-alpha: 0.16;
 
   --background: 40 15% 95%;
   --foreground: 25 10% 10%;
@@ -487,23 +489,22 @@ h3 {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden; /* the window runs off the right and bottom edges; this crops it there */
+  overflow: hidden; /* the window runs off the bottom edge; this crops it there */
   background: var(--window-backdrop);
 }
 .window-frame {
   --bar: clamp(14px, 4cqw, 26px); /* title bar height */
   --gap: 8cqmin; /* space between the window and the backdrop's top and left edges */
   --radius: clamp(6px, 1.4cqw, 12px);
-  /* Pinned to the top-left corner, with a gap there, and running off the right and bottom
-     edges, as if a bigger window carried on past the card. Its width goes past the right
-     edge by its own corner radius, so the card crops that side square instead of showing a
-     rounded corner. Its height follows the media's shape, and at this width that always
-     ends below the card's bottom edge too (on a 16:9 card the window comes out about 0.6 of
-     the card's width tall, with only about 0.52 of room). */
+  /* The same gap on the left, right and top, and none at the bottom: the window runs off
+     the card's bottom edge, which crops it. Its height follows the media's shape, and at
+     this width that always ends below the card (on a 16:9 card the media alone is about
+     0.55 of the card's width tall, with about 0.49 of room), so about 90% of the video's
+     height shows: far more than when the window also ran off the right. */
   position: absolute;
   top: var(--gap);
   left: var(--gap);
-  width: calc(100cqw - var(--gap) + var(--radius));
+  width: calc(100cqw - 2 * var(--gap));
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--card-bg);
@@ -595,11 +596,17 @@ html.dark {
    control and its thumb, and the header's plain-glass pills (.glass-control).
    📖 Learn: CSS mask-composite, radial-gradient positions */
 @property --spec-reach { syntax: "<percentage>"; inherits: false; initial-value: 38%; }
+/* The pointer's HDR light strength (set in the HDR block below). Registered as a <number> so
+   a press can fade it: an unregistered custom property is just text, and a change to it jumps,
+   which made the press brighten in one flash. The masks that use it repaint as it animates.
+   📖 Learn: @property, animating custom properties */
+@property --cursor-light { syntax: "<number>"; inherits: false; initial-value: 0; }
 .glass-control::before,
 .lg-button::before,
 .lg-segmented::after,
 .lg-segmented-thumb::before,
-.spec-surface::before {
+.spec-surface::before,
+.ipad-cursor-lens::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -628,6 +635,12 @@ html.dark {
    Nothing here applies until components/hdr-glow.tsx has checked the browser and screen
    and set <html data-hdr="on">. The media query is a second lock on the same door: it
    turns the glow off the moment the window moves to an ordinary screen.
+   Safari (iPhone and iPad so far; lib/hdr-support.ts) also gets data-hdr-browser="safari".
+   Everything here was measured in Chrome, and none of it could be measured in Safari, so
+   Safari only gets the pieces that still look right if it draws the light as plain white
+   (then a faint white fill or rim, or nothing). Left out, marked "Not in Safari" below: the
+   diagram ring, the pointer's light and the grey disc. Each of those replaces something
+   that would be lost if the light didn't come out brighter than white.
    📖 Learn: HDR headroom, the PQ curve, CSS dynamic-range media query */
 :root {
   /* Tuned by eye on a MacBook Pro, in two rounds: the fills went 0.01x brighter each time
@@ -643,7 +656,10 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
+  --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
+  /* How the pointer's light swells on a press and settles after it: quick up, slower down */
+  --cursor-light-press: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --cursor-light-release: 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -657,8 +673,10 @@ html.dark {
      border's colour with the bright image multiplied over it: teal × brighter-than-white gives
      a brighter teal. Laying the light on normally would wash the teal out toward grey
      (measured: multiply kept the hue, plain white at 25% turned it grey).
+     Not in Safari: measured in WebKit (Playwright's build of Safari's engine), on a phone-sized
+     page the ring was drawn away from its node while it faded in; Chrome put it on the node.
      📖 Learn: mix-blend-mode multiply, mask-composite */
-  html[data-hdr="on"] .tpd-hdr-ring {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]) .tpd-hdr-ring {
     display: block;
     position: relative;
     box-sizing: border-box;
@@ -676,9 +694,10 @@ html.dark {
 
   /* ── A grey disc inside a glowing button (.hdr-disc, e.g. "next case study"'s arrow) ──
      Light mode: the disc's grey would sit like a hole in the button's light, so it becomes the
-     light too, at the hover strength (a touch brighter than the button around it). */
-  html[data-hdr="on"]:not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
-  html[data-hdr="on"]:not(.dark) .hdr-disc::before {
+     light too, at the hover strength (a touch brighter than the button around it).
+     Not in Safari: as plain white the disc would all but vanish. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc { --disc-bg: transparent; position: relative; }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .hdr-disc::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -702,16 +721,20 @@ html.dark {
      - Its strength is a mask, not opacity: the cursor's JS owns opacity for fading in and out.
        A mask of uniformly part-transparent black keeps that share of the light.
      - Buttons with their own HDR light still hide the highlight (glows() in the JS).
+     Not in Safari (an iPad with a trackpad has this pointer): multiplied as plain white, the
+     highlight would disappear, and with it the "this is clickable" cue.
      📖 Learn: mix-blend-mode, mask-image, stacking contexts */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"] {
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"] {
+    --cursor-light: var(--hdr-hover-glow);
     background: url("/images/hdr/white-1000nits.avif");
     mix-blend-mode: multiply;
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-hover-glow)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-hover-glow) * 1.8)) 0 0);
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="highlight"][data-pressed="true"] {
+    --cursor-light: calc(var(--hdr-hover-glow) * 1.8);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── The pointer dot itself, light mode ──
@@ -719,15 +742,33 @@ html.dark {
      an HDR screen it glows. Same masked strength as the highlight above (the JS owns opacity).
      It also replaces the dark-grey version used over bright things (data-bright): in light
      mode the cream page itself counts as bright, and a dot brighter than white still shows up
-     over white. Not in dark mode, where the grey dot already reads as light. */
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"] {
+     over white. Not in dark mode, where the grey dot already reads as light.
+     Not in Safari: as plain white on the cream page, the dot would be close to invisible. */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"] {
+    --cursor-light: var(--hdr-cursor);
     background: url("/images/hdr/white-1000nits.avif");
-    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+    -webkit-mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    mask: linear-gradient(rgb(0 0 0 / var(--cursor-light)) 0 0);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-release);
   }
-  html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
-    -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
-    mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
+  /* The glass bead, when it stands in for the dot: the same light, as a layer on top of it */
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/images/hdr/white-1000nits.avif");
+    opacity: var(--hdr-cursor);
+    pointer-events: none;
+    transition: opacity var(--cursor-light-release);
+  }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor-lens[data-pressed="true"]::after {
+    opacity: calc(var(--hdr-cursor) * 1.4);
+    transition: opacity var(--cursor-light-press);
+  }
+  html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
+    --cursor-light: calc(var(--hdr-cursor) * 1.4);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, --cursor-light var(--cursor-light-press);
   }
 
   /* ── Glowing words (.hdr-text, e.g. "AMD" on the homepage) ──
@@ -1644,6 +1685,7 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
 }
 
 .ipad-cursor,
+.ipad-cursor-lens,
 .ipad-cursor-glare {
   position: fixed;
   top: 0;
@@ -1701,6 +1743,43 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
 .ipad-cursor-glare {
   z-index: 2147483646;
   mix-blend-mode: soft-light;
+}
+
+/* The pointer as a bead of liquid glass (components/ipad-cursor-lens.ts). It replaces the
+   flat dot while the pointer is a dot; the JS cross-fades the two through opacity, and
+   stretches and shrinks the bead with transform (so its size here never changes).
+   - Chromium (data-refract): the page behind is bent by the SVG filter, magnified in the
+     middle and curled in at the rim, and saturated like Glisse's glass.
+   - Safari and Firefox can't run SVG filters on the backdrop, so the bead is frosted
+     instead: a light blur, which still reads as glass.
+   The edge line and drop shadow are Glisse's own (--lg-edge, --lg-drop), and the lit rim
+   is the site's corner-lit ring (see .glass-control::before): the same glass as the nav.
+   People who ask for less transparency or more contrast never see it: the JS keeps the
+   flat dot for them (glassAllowed in ipad-cursor.tsx).
+   📖 Learn: backdrop-filter, SVG filters in CSS (url(#id)) */
+.ipad-cursor-lens {
+  z-index: 2147483647;
+  width: 20px; /* DOT_SIZE in ipad-cursor.tsx */
+  height: 20px;
+  border-radius: 50%;
+  /* A faint tint of the pointer's grey keeps the bead findable over a blank page */
+  background-color: rgb(var(--cursor-rgb) / var(--cursor-glass-alpha));
+  box-shadow:
+    inset 0 0 0 0.5px var(--lg-edge),
+    0 1px 3px var(--lg-drop);
+  -webkit-backdrop-filter: blur(2px) saturate(1.6);
+  backdrop-filter: blur(2px) saturate(1.6);
+  transition: background-color 0.2s ease;
+}
+.ipad-cursor-lens[data-refract="true"] {
+  backdrop-filter: url(#ipad-cursor-refraction) saturate(1.5);
+}
+.ipad-cursor-lens[data-pressed="true"] {
+  background-color: rgb(var(--cursor-rgb) / calc(var(--cursor-glass-alpha) * 1.6));
+}
+/* Over something bright the tint turns dark grey, like the flat dot (checkContrast) */
+.ipad-cursor-lens[data-bright="true"] {
+  --cursor-rgb: 70 70 70;
 }
 
 /* ── Agent orb (components/agent-orb.tsx) ─────────────────────────── */

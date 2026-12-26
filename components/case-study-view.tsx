@@ -13,7 +13,6 @@
 // none of the editor's code is downloaded: visitors only ever get this file.
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import Link from "next/link"
-import ReactMarkdown, { type Components } from "react-markdown"
 import { ArrowUpRight, ExternalLink, Github, X } from "lucide-react"
 import { motion } from "framer-motion"
 import { Button } from "glisse"
@@ -26,7 +25,8 @@ import { CollapsibleDetails, itemVariants } from "@/components/collapsible-detai
 import { RelatedProjects } from "@/components/related-projects"
 import { SyntaxCodeBlock } from "@/components/syntax-code-block"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
-import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
+import { CustomBlock } from "@/components/case-study-custom-block" // loads only the page's own blocks
+import { Inline } from "@/components/case-study-inline"
 import { AppStoreIcon } from "@/components/icons/app-store-icon"
 import { useIsPanel } from "@/hooks/use-is-panel"
 import placeholders from "@/lib/image-placeholders.json"
@@ -65,34 +65,6 @@ function sizeOf(src: string, image?: Img): { width?: number; height?: number } {
 
 const isExternal = (href: string) => /^(https?:|mailto:)/.test(href)
 
-/**
- * Text with **bold**, `code` and [links](…). Only those: headings, images and raw HTML in a
- * text field are shown as plain text, so a paragraph can't break the page's structure.
- * 📖 Learn: react-markdown allowedElements and unwrapDisallowed
- */
-export function Inline({ text, projectId, linkClass = "underline" }: { text: string; projectId: string; linkClass?: string }) {
-  const components: Components = {
-    p: ({ children }) => <>{children}</>, // whoever uses this supplies the paragraph
-    strong: ({ children }) => <strong style={{ color: "var(--text)" }}>{children}</strong>,
-    code: ({ children }) => (
-      <code className="text-sm px-1 py-0.5 rounded" style={{ background: "var(--surface)", color: "var(--text)" }}>{children}</code>
-    ),
-    a: ({ href = "", children }) =>
-      isExternal(href) ? (
-        <TrackedExternalLink projectId={projectId} linkLabel={String(children)} location="case study body" href={href} target="_blank" rel="noopener noreferrer" className={linkClass} style={{ color: "var(--text)" }}>
-          {children}
-        </TrackedExternalLink>
-      ) : (
-        <Link href={href} className={linkClass} style={{ color: "var(--text)" }}>{children}</Link>
-      ),
-  }
-  return (
-    <ReactMarkdown allowedElements={["p", "strong", "em", "code", "a"]} unwrapDisallowed components={components}>
-      {text}
-    </ReactMarkdown>
-  )
-}
-
 /** An image, or a light and a dark version of one (the site's theme picks which shows). */
 function Picture({ image, className, eager }: { image: Img; className: string; eager?: boolean }) {
   const common = { alt: image.alt, loading: eager ? ("eager" as const) : ("lazy" as const), style: { borderRadius: 16 } }
@@ -123,19 +95,6 @@ function LoopingVideo({ video, className }: { video: Video; className: string })
       disablePictureInPicture
       disableRemotePlayback
     />
-  )
-}
-
-function CustomBlock({ name }: { name: string }) {
-  const custom = CUSTOM_BLOCKS[name]
-  if (custom) return <custom.Component />
-  // A typo or a removed component: show nothing to visitors, but say so while developing.
-  // 📖 Learn: process.env.NODE_ENV ("development" in npm run dev/edit, "production" in builds)
-  if (process.env.NODE_ENV === "production") return null
-  return (
-    <div className="my-4 border border-dashed p-4 text-sm" style={{ borderColor: "var(--text-4)", color: "var(--text-3)" }}>
-      {name ? <>No custom block called &ldquo;{name}&rdquo; in components/case-study-custom-blocks.tsx</> : "Pick a custom block"}
-    </div>
   )
 }
 

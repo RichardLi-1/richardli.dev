@@ -1,5 +1,6 @@
 ---
 title: SalesPatriot (YC W25)
+page-title: SalesPatriot
 subtitle: Work, 2025
 link: Website | https://salespatriot.com/
 hero: /images/projects/salespatriot/hero.png

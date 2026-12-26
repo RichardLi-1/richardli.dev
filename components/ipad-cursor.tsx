@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
+import { browserRefractsBackdrop, installLensFilter } from "@/components/ipad-cursor-lens"
 
 /* ──────────────────────────────────────────────────────────────────────────
  * iPadOS pointer (the translucent grey circle from iPadOS 13.4)
@@ -59,6 +60,20 @@ const SIZE_SPRING = { stiffness: 600, dampingRatio: 0.8 }
 const FADE_SPRING = { stiffness: 400, dampingRatio: 1 }
 const PARALLAX_SPRING = { stiffness: 300, dampingRatio: 0.7 }
 const LIFT_SPRING = { stiffness: 350, dampingRatio: 0.62 } // a touch of bounce when a card lifts
+
+// ── Liquid glass dot (see components/ipad-cursor-lens.ts) ──
+// The dot is drawn twice: the flat grey dot (.ipad-cursor) and a glass bead
+// (.ipad-cursor-lens) on the same spot. `glassMix` cross-fades between them: the bead
+// while the pointer is a dot, the flat shape while it morphs into an I-beam or a
+// button's platter (a bead of glass can't reshape itself smoothly; see the lens file).
+const GLASS_SPRING = { stiffness: 500, dampingRatio: 1 }
+// Squash and stretch: the dot stretches along the way it's moving, by up to
+// STRETCH_MAX (0.2 = 20% longer, and narrower to match), and wobbles back when it stops.
+// 📖 Learn: squash and stretch (the first of Disney's 12 principles of animation)
+const STRETCH_MAX = 0.2
+const STRETCH_SPEED = 1800 // px/s at which the stretch reaches about 63% of STRETCH_MAX
+const STRETCH_SPRING = { stiffness: 520, dampingRatio: 0.42 } // under-damped: it overshoots into a little squash
+const VELOCITY_SMOOTHING_S = 0.035 // pointer events are uneven, so speed is averaged over ~35ms
 
 // Things that count as "clickable". Many clickable divs on this site use an
 // inline `cursor: pointer` style instead of being real <button>s, so those are
@@ -206,6 +221,34 @@ function snap(s: Spring, value: number) {
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+
+/**
+ * The CSS matrix() that stretches a shape along one direction and narrows it across,
+ * keeping its area, for the stretch springs (stretchA, stretchB in the engine).
+ *
+ * Why two numbers and not "amount + angle": a shape stretched left-right looks the same
+ * whichever way it's moving, so moving right then left must not spin it round, and an
+ * angle jumps from 180° to 0° there. Doubling the angle fixes that: right and left both
+ * become 0°, so the springs see one smooth value. (a, b) = amount × (cos 2θ, sin 2θ).
+ * A spring overshooting past (0, 0) lands on the opposite doubled angle, 90° away in
+ * real terms: the shape squashes along the way it was going, the jelly-like settle.
+ * 📖 Learn: CSS matrix(), stretch (symmetric) matrices, the double-angle formulas
+ */
+function stretchMatrix(a: number, b: number, scale: number): string {
+  const amount = Math.hypot(a, b)
+  if (amount < 0.0005) return `matrix(${scale}, 0, 0, ${scale}, 0, 0)`
+  const cos2 = a / amount // cos 2θ
+  const sin2 = b / amount // sin 2θ
+  const along = 1 + amount // length along the motion
+  const across = 1 / along // width across it: along × across = 1, so the area stays the same
+  // R(θ) · diag(along, across) · R(−θ), written out with the double-angle formulas
+  const mean = (along + across) / 2
+  const half = (along - across) / 2
+  const m11 = (mean + half * cos2) * scale
+  const m12 = half * sin2 * scale
+  const m22 = (mean - half * cos2) * scale
+  return `matrix(${m11}, ${m12}, ${m12}, ${m22}, 0, 0)`
+}
 
 // ── DOM helpers ──────────────────────────────────────────────────────────────
 /** The element's corner-shape, or "" when it's the default round (or unsupported). */
@@ -589,9 +632,25 @@ function liftedLensOf(control: HTMLElement): HTMLElement | null {
   return control.querySelector<HTMLElement>(".lg-tab-lens")
 }
 
-function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
+function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement, lens: HTMLDivElement) {
   const root = document.documentElement
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  // People who asked their system for less see-through UI or more contrast keep the
+  // solid grey dot. MediaQueryList.matches is live, so it's read every frame (it's cheap).
+  // 📖 Learn: prefers-reduced-transparency, prefers-contrast, forced-colors
+  const plainerQuery = window.matchMedia(
+    "(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)",
+  )
+  const glassAllowed = () => !plainerQuery.matches && !root.classList.contains("hc") // hc: the site's own high contrast mode
+
+  // Chromium bends the page through the bead; other browsers get frosted glass (CSS).
+  // The filter is added before data-refract switches the CSS over to it, so the
+  // url(#…) never points at nothing.
+  let removeLensFilter = () => {}
+  if (browserRefractsBackdrop()) {
+    removeLensFilter = installLensFilter(DOT_SIZE)
+    lens.dataset.refract = "true"
+  }
 
   let mouseX = -100
   let mouseY = -100
@@ -615,6 +674,16 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   const h = makeSpring(DOT_SIZE)
   const r = makeSpring(DOT_SIZE / 2)
   const opacity = makeSpring(0)
+  // 0 = the flat dot/platter shows, 1 = the glass bead shows (see GLASS_SPRING)
+  const glassMix = makeSpring(0)
+  // Squash and stretch, in "doubled angle" form (see stretchMatrix)
+  const stretchA = makeSpring(0)
+  const stretchB = makeSpring(0)
+  let velocityX = 0 // the dot's smoothed speed on screen, px/s
+  let velocityY = 0
+  let lastDotX = x.value
+  let lastDotY = y.value
+  let isDot = true // the pointer is the round dot right now (not an I-beam or platter)
 
   let activeFx: ElementEffect | null = null
   let thumbFx: ElementEffect | null = null // the segmented control's thumb, while over one of its segments
@@ -983,6 +1052,13 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       }
     }
 
+    // Glass bead or flat shape? The bead while the pointer is a dot (hidden and native
+    // included: those only fade it out, so it comes back as glass). The flat shape for
+    // the I-beam and the platter, and while handing off to a Glisse lens.
+    isDot = !handingOff && target.mode !== "text" && target.mode !== "highlight"
+    glassMix.target = isDot && glassAllowed() ? 1 : 0
+    if (invisible) snap(glassMix, glassMix.target) // reappearing: no cross-fade, just the right one
+
     // Glare keeps tracking its card while the card settles back down.
     if (glareFx && (glareFx.lift.value > 0.005 || glareFx.lift.target > 0)) {
       glareBase = measureBase(glareFx.el, glareFx, false)
@@ -995,11 +1071,27 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
   function render() {
     const width = Math.max(0, w.value)
     const height = Math.max(0, h.value)
-    cursor.style.transform = `translate3d(${x.value - width / 2}px, ${y.value - height / 2}px, 0)`
+    // Squash and stretch, after the move. transform-origin is the centre (the CSS
+    // default), so the shape stretches around the pointer's hotspot, not its corner.
+    const stretch = stretchMatrix(stretchA.value, stretchB.value, 1)
+    cursor.style.transform = `translate3d(${x.value - width / 2}px, ${y.value - height / 2}px, 0) ${stretch}`
     cursor.style.width = `${width}px`
     cursor.style.height = `${height}px`
     cursor.style.borderRadius = `${Math.max(0, r.value)}px`
-    cursor.style.opacity = `${clamp(opacity.value, 0, 1)}`
+    // Cross-fade between the flat shape and the glass bead (see GLASS_SPRING)
+    const shown = clamp(opacity.value, 0, 1)
+    const glass = clamp(glassMix.value, 0, 1)
+    cursor.style.opacity = `${shown * (1 - glass)}`
+    lens.style.opacity = `${shown * glass}`
+
+    // The bead is always DOT_SIZE in layout and is resized with a scale instead: its
+    // displacement map is drawn for exactly that size, and a transform scales the map
+    // with it, where a new width would leave the map behind. It follows the dot's
+    // size down (the press, the I-beam it fades into) but never grows past a dot.
+    if (glass > 0.001) {
+      const lensScale = clamp(Math.min(width, height) / DOT_SIZE, 0, 1)
+      lens.style.transform = `translate3d(${x.value - DOT_SIZE / 2}px, ${y.value - DOT_SIZE / 2}px, 0) ${stretchMatrix(stretchA.value, stretchB.value, lensScale)}`
+    }
 
     // data-* attributes drive colour changes in CSS; only touch them when they change.
     if (shownMode !== target.mode) {
@@ -1012,6 +1104,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     const showPressed = pressed && !handingOff && !hiddenForGlow
     if (shownPressed !== showPressed) {
       cursor.dataset.pressed = String(showPressed)
+      lens.dataset.pressed = String(showPressed)
       shownPressed = showPressed
     }
     // Trim the platter to the visible area, so it never draws over whatever is
@@ -1065,6 +1158,41 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     }
   }
 
+  /**
+   * Squash and stretch: aims the stretch springs at the dot's current speed and
+   * direction, then steps them. Runs after the position springs, so it uses how far
+   * the dot really moved on screen this frame (mouse moves, and the glide back from
+   * a button), not the raw mouse.
+   */
+  function updateStretch(dt: number) {
+    if (dt > 0) {
+      // Exponential smoothing: move part of the way toward this frame's speed. The
+      // share depends on dt, so it averages over the same ~35ms at 60 or 120 Hz.
+      // 📖 Learn: exponential moving average
+      const blend = 1 - Math.exp(-dt / VELOCITY_SMOOTHING_S)
+      velocityX += ((x.value - lastDotX) / dt - velocityX) * blend
+      velocityY += ((y.value - lastDotY) / dt - velocityY) * blend
+    }
+    lastDotX = x.value
+    lastDotY = y.value
+    // Invisible (just reappeared, so it jumped to the mouse): that jump isn't motion
+    if (opacity.value < 0.05) velocityX = velocityY = 0
+
+    const speed = Math.hypot(velocityX, velocityY)
+    if (isDot && !reducedMotion && speed > 1) {
+      // Grows quickly with speed at first, then levels off at STRETCH_MAX
+      const amount = STRETCH_MAX * (1 - Math.exp(-speed / STRETCH_SPEED))
+      // cos 2θ and sin 2θ straight from the velocity, without working out θ itself
+      stretchA.target = (amount * (velocityX * velocityX - velocityY * velocityY)) / (speed * speed)
+      stretchB.target = (amount * 2 * velocityX * velocityY) / (speed * speed)
+    } else {
+      stretchA.target = 0
+      stretchB.target = 0
+    }
+    stepSpring(stretchA, STRETCH_SPRING, dt)
+    stepSpring(stretchB, STRETCH_SPRING, dt)
+  }
+
   function frame(now: number) {
     const dt = Math.min((now - lastTime) / 1000, 1 / 30)
     lastTime = now
@@ -1096,6 +1224,8 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     stepSpring(h, SIZE_SPRING, dt)
     stepSpring(r, SIZE_SPRING, dt)
     stepSpring(opacity, FADE_SPRING, dt)
+    stepSpring(glassMix, GLASS_SPRING, dt)
+    updateStretch(dt)
     const drift = target.thumbEl || target.onGlassPill ? POSITION_SPRING : PARALLAX_SPRING
     if (activeFx) stepFx(activeFx, dt, drift)
     if (thumbFx) stepFx(thumbFx, dt, drift)
@@ -1114,7 +1244,9 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
 
     // 5. Sleep when nothing is moving, so an idle page costs zero CPU.
     const allSettled =
-      [x, y, w, h, r, opacity].every((s) => isSettled(s)) &&
+      [x, y, w, h, r, opacity, glassMix].every((s) => isSettled(s)) &&
+      isSettled(stretchA, 0.0005) &&
+      isSettled(stretchB, 0.0005) &&
       (!activeFx || fxSettled(activeFx)) &&
       (!thumbFx || fxSettled(thumbFx)) &&
       releasingFx.length === 0
@@ -1186,6 +1318,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
     if (next !== bright) {
       bright = next
       cursor.dataset.bright = String(bright) // the colour change itself is a CSS transition
+      lens.dataset.bright = String(bright)
     }
     // A playing video changes under a still mouse, so keep re-checking it
     if (video && !video.paused) scheduleContrastCheck(VIDEO_CHECK_MS)
@@ -1266,6 +1399,7 @@ function createCursorEngine(cursor: HTMLDivElement, glare: HTMLDivElement) {
       if (activeFx) restoreFx(activeFx)
       if (thumbFx) restoreFx(thumbFx)
       releasingFx.forEach(restoreFx)
+      removeLensFilter()
       root.classList.remove("ipad-cursor-on", "ipad-cursor-native")
     },
   }
@@ -1276,6 +1410,7 @@ export function IPadCursor() {
   const [enabled, setEnabled] = useState(false)
   const cursorRef = useRef<HTMLDivElement>(null)
   const glareRef = useRef<HTMLDivElement>(null)
+  const lensRef = useRef<HTMLDivElement>(null)
   const markDirtyRef = useRef<() => void>(() => {})
   const pathname = usePathname()
 
@@ -1291,8 +1426,8 @@ export function IPadCursor() {
   }, [])
 
   useEffect(() => {
-    if (!enabled || !cursorRef.current || !glareRef.current) return
-    const engine = createCursorEngine(cursorRef.current, glareRef.current)
+    if (!enabled || !cursorRef.current || !glareRef.current || !lensRef.current) return
+    const engine = createCursorEngine(cursorRef.current, glareRef.current, lensRef.current)
     markDirtyRef.current = engine.markDirty
     return () => {
       engine.destroy()
@@ -1310,6 +1445,7 @@ export function IPadCursor() {
   return (
     <>
       <div ref={glareRef} className="ipad-cursor-glare" aria-hidden="true" />
+      <div ref={lensRef} className="ipad-cursor-lens" aria-hidden="true" />
       <div ref={cursorRef} className="ipad-cursor" aria-hidden="true" />
     </>
   )

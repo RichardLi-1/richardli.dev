@@ -163,3 +163,27 @@ title: Numbers
     expect(withoutIds(parseCaseStudy("numbers", toMarkdown(study)))).toEqual(withoutIds(study))
   })
 })
+
+describe("page-title", () => {
+  const study = parseCaseStudy("x", "---\ntitle: A long heading for the page\npage-title: Short tab\n---\n\n## One\n\nText\n")
+
+  it("reads the browser tab title separately from the heading", () => {
+    expect(study.title).toBe("A long heading for the page")
+    expect(study.pageTitle).toBe("Short tab")
+  })
+
+  it("keeps it through the safety checks and a round trip", () => {
+    expect(checkCaseStudy(JSON.parse(JSON.stringify(study))).pageTitle).toBe("Short tab")
+    expect(toMarkdown(study)).toContain("title: A long heading for the page\npage-title: Short tab\n")
+  })
+})
+
+describe("empty media blocks", () => {
+  it("aren't written, so a half-made image can't block saving", () => {
+    const study = parseCaseStudy("x", "---\ntitle: T\n---\n\n## One\n\nText\n")
+    study.sections[0].blocks.push({ id: "a", type: "image", image: { src: "", alt: "", width: 0, height: 0 } })
+    const md = toMarkdown(study)
+    expect(md).not.toContain("![")
+    expect(() => checkCaseStudy(parseCaseStudy("x", md))).not.toThrow()
+  })
+})
