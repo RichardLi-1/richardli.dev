@@ -66,7 +66,7 @@ describe("canShowHdrGlow in Safari", () => {
   })
 
   it.each<[string, Partial<SafariFacts>]>([
-    ["Safari 26, where HDR flickers off while things animate", { version: MIN_SAFARI - 1 }],
+    ["Safari 26.1, which draws HDR in CSS backgrounds as plain white", { version: MIN_SAFARI - 1 }],
     ["a version that isn't a number", { version: NaN }],
     ["WebKit's HDR images switch off (on a Mac, macOS older than 26)", { hdrImages: false }],
   ])("stays off for %s", (_name, change) => {
@@ -104,15 +104,15 @@ const UA = {
 
 describe("readSafari", () => {
   it("reads Safari on a Mac", () => {
-    expect(readSafari(UA.macSafari26, 0, false)).toEqual({ version: 26, touch: false, hdrImages: false })
+    expect(readSafari(UA.macSafari26, 0, false)).toEqual({ version: 2600, touch: false, hdrImages: false })
   })
 
   it("reads Safari on an iPhone", () => {
-    expect(readSafari(UA.iPhoneSafari27, 5, true)).toEqual({ version: 27, touch: true, hdrImages: true })
+    expect(readSafari(UA.iPhoneSafari27, 5, true)).toEqual({ version: 2703, touch: true, hdrImages: true })
   })
 
   it("tells an iPad asking for desktop sites from a Mac by its touchscreen", () => {
-    expect(readSafari(UA.iPadDesktop27, 5, true)).toEqual({ version: 27, touch: true, hdrImages: true })
+    expect(readSafari(UA.iPadDesktop27, 5, true)).toEqual({ version: 2703, touch: true, hdrImages: true })
     expect(readSafari(UA.iPadDesktop27, 0, true)?.touch).toBe(false) // the same string from a Mac
   })
 
@@ -126,4 +126,17 @@ describe("readSafari", () => {
       expect(readSafari(UA[name], 5, true)).toBeNull()
     },
   )
+})
+
+describe("Safari 26.2 and newer (iOS 26.2)", () => {
+  const iOS262 = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1"
+  const iOS261 = iOS262.replace("Version/26.2", "Version/26.1")
+  it("reads the minor version", () => {
+    expect(readSafari(iOS262, 5, true)?.version).toBe(2602)
+    expect(readSafari(iOS261, 5, true)?.version).toBe(2601)
+  })
+  it("allows 26.2 on an iPhone, not 26.1", () => {
+    expect(canShowHdrGlow(safariFacts(readSafari(iOS262, 5, true)!))).toBe(SAFARI_ON_IPHONE_AND_IPAD)
+    expect(canShowHdrGlow(safariFacts(readSafari(iOS261, 5, true)!))).toBe(false)
+  })
 })

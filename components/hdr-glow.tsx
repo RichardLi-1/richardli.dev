@@ -5,7 +5,7 @@
 // In Safari it also sets data-hdr-browser="safari", which leaves out the pieces that would
 // look wrong if Safari drew the light as plain white (see "Safari" in the HDR part of globals.css).
 import { useEffect } from "react"
-import { canShowHdrGlow, readSafari } from "@/lib/hdr-support"
+import { canShowHdrGlow, HDR_STATE_EVENT, hdrPreferenceOn, readSafari } from "@/lib/hdr-support"
 
 const IMAGE = "/images/hdr/white-1000nits.avif" // the same file globals.css paints with
 
@@ -115,12 +115,29 @@ export function HdrGlow() {
       delete html.dataset.hdrBrowser
       settled()
     }
+    // data-hdr-capable: the glow can work on this device, whether or not the visitor has it
+    // on. The mobile menu shows its "Turn HDR off / on" item only then (animated-header.tsx).
+    // HDR_STATE_EVENT goes out only when that changes, so the menu and this never loop.
+    const setCapable = (capable: boolean) => {
+      if ((html.dataset.hdrCapable === "true") === capable) return
+      if (capable) html.dataset.hdrCapable = "true"
+      else delete html.dataset.hdrCapable
+      window.dispatchEvent(new Event(HDR_STATE_EVENT))
+    }
     const update = async () => {
-      if (!allowed()) return off()
-      if (html.dataset.hdr) return
+      if (!allowed()) {
+        setCapable(false)
+        return off()
+      }
       imageOk ??= await (safari ? imageLoads() : imageIsHdr())
       // Ask again: the window may have moved to another screen while the image loaded
-      if (gone || !imageOk || !allowed() || html.dataset.hdr) return
+      if (gone || !imageOk || !allowed()) {
+        if (!gone) setCapable(false)
+        return off()
+      }
+      setCapable(true)
+      if (!hdrPreferenceOn()) return off() // the visitor switched it off in the menu
+      if (html.dataset.hdr) return
       try {
         sessionStorage.setItem(STARTING_KEY, "1")
       } catch {
@@ -139,10 +156,12 @@ export function HdrGlow() {
     const queries = [hdrScreen, ...plainer]
     queries.forEach((q) => q.addEventListener("change", update))
     window.addEventListener("pagehide", settled) // leaving normally isn't a crash
+    window.addEventListener(HDR_STATE_EVENT, update) // the visitor flipped the menu switch
     return () => {
       gone = true
       queries.forEach((q) => q.removeEventListener("change", update))
       window.removeEventListener("pagehide", settled)
+      window.removeEventListener(HDR_STATE_EVENT, update)
       off()
     }
   }, [])

@@ -9,7 +9,8 @@ import Link from "next/link"
 import { Button, Glass, Menu, SegmentedControl } from "glisse"
 import type { MenuEntry } from "glisse"
 import { usePathname, useRouter } from "next/navigation"
-import { X, Sun, Moon, Linkedin, Github, Mail, Contrast, MessageCircle, Volume2, VolumeX, Play, ExternalLink } from "lucide-react"
+import { X, Sun, Moon, Linkedin, Github, Mail, Contrast, MessageCircle, Volume2, VolumeX, Play, ExternalLink, Sparkles } from "lucide-react"
+import { HDR_STATE_EVENT, hdrPreferenceOn, setHdrPreference } from "@/lib/hdr-support"
 import dynamic from "next/dynamic"
 // The chat (markdown rendering, link cards, the chat logic) only downloads the
 // first time someone opens it, instead of on every page load with the header.
@@ -236,6 +237,20 @@ export function AnimatedHeader({
 
   // ── Chat window state ──
   const [isChatOpen, setIsChatOpen] = useState(false)
+  // The mobile menu's "Turn HDR off / on": only shown where the glow can actually work, which
+  // components/hdr-glow.tsx works out and marks on <html data-hdr-capable>. Both sides send
+  // HDR_STATE_EVENT when something changes, so this re-reads then.
+  const [hdrCapable, setHdrCapable] = useState(false)
+  const [hdrOn, setHdrOn] = useState(true)
+  useEffect(() => {
+    const read = () => {
+      setHdrCapable(document.documentElement.dataset.hdrCapable === "true")
+      setHdrOn(hdrPreferenceOn())
+    }
+    read()
+    window.addEventListener(HDR_STATE_EVENT, read)
+    return () => window.removeEventListener(HDR_STATE_EVENT, read)
+  }, [])
   const [chatPos, setChatPos] = useState({ x: 0, y: 0 })              // top-left position of the floating window
   const [chatSize, setChatSize] = useState({ w: 520, h: 540 })        // current dimensions
   const [chatDragOffset, setChatDragOffset] = useState({ x: 0, y: 0 }) // cursor offset from window corner at drag start
@@ -546,6 +561,15 @@ export function AnimatedHeader({
         icon: <Contrast />,
         onSelect: () => { toggleHighContrast(); trackEvent("◑ High contrast toggled", { location: "mobile pill" }) },
       },
+      // Only where the glow can work (an HDR iPhone or iPad in Safari 26.2+, for now).
+      // Named for what tapping does, like "Light mode" above.
+      ...(hdrCapable
+        ? [{
+            label: hdrOn ? "Turn HDR off" : "Turn HDR on",
+            icon: <Sparkles />,
+            onSelect: () => { setHdrPreference(!hdrOn); trackEvent("✨ HDR toggled", { to: hdrOn ? "off" : "on", location: "mobile pill" }) },
+          }]
+        : []),
       // Sound toggle — hidden for now, like the desktop sound panel button. Un-comment to re-enable.
       // { label: soundEnabled ? "Mute sounds" : "Unmute sounds", icon: soundEnabled ? <VolumeX /> : <Volume2 />, onSelect: toggleSound },
     ]

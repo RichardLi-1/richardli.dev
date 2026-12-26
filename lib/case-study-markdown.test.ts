@@ -187,3 +187,16 @@ describe("empty media blocks", () => {
     expect(() => checkCaseStudy(parseCaseStudy("x", md))).not.toThrow()
   })
 })
+
+describe("noindex", () => {
+  const md = "---\ntitle: Draft\ndescription: Not done yet\nnoindex: true\n---\n\n## One\n\nText\n"
+  it("reads, keeps through the safety checks, and writes back", () => {
+    const study = parseCaseStudy("x", md)
+    expect(study.noindex).toBe(true)
+    expect(checkCaseStudy(JSON.parse(JSON.stringify(study))).noindex).toBe(true)
+    expect(toMarkdown(study)).toBe(md)
+  })
+  it("is left out when not set", () => {
+    expect(toMarkdown(parseCaseStudy("x", "---\ntitle: Done\n---\n\n## One\n\nText\n"))).not.toContain("noindex")
+  })
+})
