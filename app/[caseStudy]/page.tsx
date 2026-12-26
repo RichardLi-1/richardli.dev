@@ -23,7 +23,14 @@ type Props = { params: Promise<{ caseStudy: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const study = readCaseStudy((await params).caseStudy)
   // The tab title can differ from the heading: "AMD" in the tab, a full sentence on the page
-  return study ? { title: study.pageTitle ?? study.title, description: study.description } : {}
+  if (!study) return {}
+  return {
+    title: study.pageTitle ?? study.title,
+    description: study.description,
+    // noindex: true in the file (an unfinished case study): search engines skip the page.
+    // follow stays on so links out of it still count. 📖 Learn: robots meta tag
+    ...(study.noindex ? { robots: { index: false, follow: true } } : {}),
+  }
 }
 
 export default async function CaseStudyPage({ params }: Props) {

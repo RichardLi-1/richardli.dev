@@ -7,6 +7,7 @@
 //   ---                                   ← the header: one "key: value" per line
 //   title: Transit Planner
 //   page-title: Transit Planner          ← optional: the browser tab's title, if not the same as title
+//   noindex: true                        ← optional: search engines skip the page (while it's unfinished)
 //   subtitle: Web App, 2026
 //   logo: /images/projects/x/logo.png     ← a small logo beside the title
 //   logo-alt: X logo
@@ -243,6 +244,7 @@ export function parseCaseStudy(id: string, markdown: string): CaseStudy {
   if (str("page-title")) study.pageTitle = str("page-title")
   if (str("subtitle")) study.subtitle = str("subtitle")
   if (str("description")) study.description = str("description")
+  if (str("noindex") === "true") study.noindex = true
   if (list("link").length) study.titleLinks = list("link").map(splitLink)
   const hero = str("hero")
   if (hero) {
@@ -304,6 +306,7 @@ export function toMarkdown(study: CaseStudy): string {
     put("logo-alt", study.logo.alt)
   }
   put("description", study.description)
+  if (study.noindex) header.push("noindex: true")
   const links = (study.titleLinks ?? []).filter((l) => l.href)
   if (links.length === 1) put("link", joinLink(links[0]))
   else putList("link", links.map(joinLink))

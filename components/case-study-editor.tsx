@@ -1203,6 +1203,10 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
           {label("Browser tab title (leave empty to use the page's heading)")}
           <input className={field} value={study.pageTitle ?? ""} placeholder={study.title} onChange={(e) => onChange({ ...study, pageTitle: e.target.value || undefined })} />
         </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={study.noindex === true} onChange={(e) => onChange({ ...study, noindex: e.target.checked || undefined })} />
+          Hide from search engines (while it's unfinished)
+        </label>
         <label className="block">
           {label("Description, for search results and link previews")}
           <textarea className={`${field} resize-none`} rows={3} value={study.description ?? ""} onChange={(e) => onChange({ ...study, description: e.target.value })} />

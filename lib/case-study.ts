@@ -53,6 +53,7 @@ export interface CaseStudy {
   subtitle?: string // the small line under the title, e.g. "Web App, 2026"
   logo?: Img // a small logo beside the title
   description?: string // for search results and link previews
+  noindex?: boolean // search engines skip the page, e.g. while it's still being written
   titleLinks?: { label: string; href: string }[] // icons beside the title (github.com gets the GitHub icon)
   hero?: Img | (Video & { kind: "video" }) // the banner: an image, or a looping silent video
   heroCustom?: string // a hand-coded banner instead (a custom block's name)
@@ -285,6 +286,7 @@ export function checkCaseStudy(value: unknown): CaseStudy {
   if (subtitle) result.subtitle = subtitle
   const description = optionalText(v.description, "description", 500)
   if (description) result.description = description
+  if (v.noindex === true) result.noindex = true // only a real true counts
   if (Array.isArray(v.titleLinks)) {
     const links = v.titleLinks.slice(0, 6).filter((l) => (l as { href?: string })?.href).map((raw, i) => {
       const l = raw as Record<string, unknown>
