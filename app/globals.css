@@ -645,7 +645,7 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.22; /* light mode's pointer dot as light, laid on the page: about 1.5x white (0.3 was too bright) */
+  --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -726,6 +726,16 @@ html.dark {
     background: url("/images/hdr/white-1000nits.avif");
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+  }
+  /* The glass bead, when it stands in for the dot: the same light, as a layer on top of it */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/images/hdr/white-1000nits.avif");
+    opacity: var(--hdr-cursor);
+    pointer-events: none;
   }
   html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
