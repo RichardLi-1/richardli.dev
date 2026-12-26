@@ -60,6 +60,7 @@
   --cursor-alpha: 0.5;
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
+  --cursor-glass-alpha: 0.2; /* the glass bead's tint (.ipad-cursor-lens): lighter than the flat dot, so the bent page shows */
   /* Agent orb (components/agent-orb.tsx): monochrome, after iOS 27's Siri, which
      is a dark capsule lit by bright white light. Dark in both themes (iOS 27's
      Siri has no light mode), so these aren't redefined under .light. */
@@ -111,6 +112,7 @@
   --cursor-alpha: 0.42;
   --cursor-beam-alpha: 0.85;
   --cursor-platter-alpha: 0.1;
+  --cursor-glass-alpha: 0.16;
 
   --background: 40 15% 95%;
   --foreground: 25 10% 10%;
@@ -598,7 +600,8 @@ html.dark {
 .lg-button::before,
 .lg-segmented::after,
 .lg-segmented-thumb::before,
-.spec-surface::before {
+.spec-surface::before,
+.ipad-cursor-lens::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -642,7 +645,7 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.22; /* light mode's pointer dot as light, laid on the page: about 1.5x white (0.3 was too bright) */
+  --hdr-cursor: 0.1; /* light mode's pointer (dot or glass bead) as light: about 1.14x white, the same as a hovered glass button, so the pointer matches the site's other hovers (0.3, then 0.22, were too bright) */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
@@ -723,6 +726,16 @@ html.dark {
     background: url("/images/hdr/white-1000nits.avif");
     -webkit-mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
     mask: linear-gradient(rgb(0 0 0 / var(--hdr-cursor)) 0 0);
+  }
+  /* The glass bead, when it stands in for the dot: the same light, as a layer on top of it */
+  html[data-hdr="on"]:not(.dark) .ipad-cursor-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: url("/images/hdr/white-1000nits.avif");
+    opacity: var(--hdr-cursor);
+    pointer-events: none;
   }
   html[data-hdr="on"]:not(.dark) .ipad-cursor[data-mode="default"][data-pressed="true"] {
     -webkit-mask: linear-gradient(rgb(0 0 0 / calc(var(--hdr-cursor) * 1.4)) 0 0);
@@ -1643,6 +1656,7 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
 }
 
 .ipad-cursor,
+.ipad-cursor-lens,
 .ipad-cursor-glare {
   position: fixed;
   top: 0;
@@ -1700,6 +1714,43 @@ html.ipad-cursor-on:not(.ipad-cursor-native) * {
 .ipad-cursor-glare {
   z-index: 2147483646;
   mix-blend-mode: soft-light;
+}
+
+/* The pointer as a bead of liquid glass (components/ipad-cursor-lens.ts). It replaces the
+   flat dot while the pointer is a dot; the JS cross-fades the two through opacity, and
+   stretches and shrinks the bead with transform (so its size here never changes).
+   - Chromium (data-refract): the page behind is bent by the SVG filter, magnified in the
+     middle and curled in at the rim, and saturated like Glisse's glass.
+   - Safari and Firefox can't run SVG filters on the backdrop, so the bead is frosted
+     instead: a light blur, which still reads as glass.
+   The edge line and drop shadow are Glisse's own (--lg-edge, --lg-drop), and the lit rim
+   is the site's corner-lit ring (see .glass-control::before): the same glass as the nav.
+   People who ask for less transparency or more contrast never see it: the JS keeps the
+   flat dot for them (glassAllowed in ipad-cursor.tsx).
+   📖 Learn: backdrop-filter, SVG filters in CSS (url(#id)) */
+.ipad-cursor-lens {
+  z-index: 2147483647;
+  width: 20px; /* DOT_SIZE in ipad-cursor.tsx */
+  height: 20px;
+  border-radius: 50%;
+  /* A faint tint of the pointer's grey keeps the bead findable over a blank page */
+  background-color: rgb(var(--cursor-rgb) / var(--cursor-glass-alpha));
+  box-shadow:
+    inset 0 0 0 0.5px var(--lg-edge),
+    0 1px 3px var(--lg-drop);
+  -webkit-backdrop-filter: blur(2px) saturate(1.6);
+  backdrop-filter: blur(2px) saturate(1.6);
+  transition: background-color 0.2s ease;
+}
+.ipad-cursor-lens[data-refract="true"] {
+  backdrop-filter: url(#ipad-cursor-refraction) saturate(1.5);
+}
+.ipad-cursor-lens[data-pressed="true"] {
+  background-color: rgb(var(--cursor-rgb) / calc(var(--cursor-glass-alpha) * 1.6));
+}
+/* Over something bright the tint turns dark grey, like the flat dot (checkContrast) */
+.ipad-cursor-lens[data-bright="true"] {
+  --cursor-rgb: 70 70 70;
 }
 
 /* ── Agent orb (components/agent-orb.tsx) ─────────────────────────── */
