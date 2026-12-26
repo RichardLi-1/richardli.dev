@@ -4,10 +4,12 @@
 // You edit the page itself: it's drawn by the same layout visitors see
 // (components/case-study-view.tsx), which calls the hooks below to make each piece
 // editable. Click text to edit it; hover a block for its controls; the floating bar at the
-// bottom has save status, undo, settings, the Markdown view, and Publish.
+// bottom has save status, undo, settings, the Markdown view, Save draft and Push to git.
 //
 // Drafts and publishing: every change autosaves to a draft (content/case-studies/.drafts/,
-// ignored by git). Only Publish writes the real file, which is what git and the site see.
+// ignored by git). "Save draft" writes the real file (content/case-studies/<id>.md) on this
+// Mac, and "Push to git" sends it to GitHub's main, which Vercel deploys: three steps, so
+// nothing reaches the live site by accident.
 //
 // The whole case study lives in one piece of React state. Every edit makes a new copy with
 // the change (never changing the old one in place), which is what lets React notice and
@@ -505,13 +507,15 @@ function DropLine({ show }: { show: boolean }) {
 
 // ── The editor ───────────────────────────────────────────────────────────────
 
-export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, handBuilt }: { initial: CaseStudy; publishedMarkdown: string | null; handBuilt: boolean }) {
+export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, pushedMarkdown: pushedAtStart, handBuilt }: { initial: CaseStudy; publishedMarkdown: string | null; pushedMarkdown: string | null; handBuilt: boolean }) {
   const router = useRouter()
   const [study, setStudy] = useState<CaseStudy>(initial)
-  const [published, setPublished] = useState(publishedAtStart) // the published file's text, or null if never published
+  const [published, setPublished] = useState(publishedAtStart) // the saved file's text, or null if never saved
+  const [pushed, setPushed] = useState(pushedAtStart) // the file as it is on GitHub's main, or null if never pushed
+  const [pushLink, setPushLink] = useState("") // the commit on GitHub, after a push from here
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
   const [problem, setProblem] = useState("")
-  const [panel, setPanel] = useState<"settings" | "markdown" | "publish" | null>(null)
+  const [panel, setPanel] = useState<"settings" | "markdown" | "publish" | "push" | null>(null)
   const [drag, setDrag] = useState<DragItem | null>(null)
   const [drop, setDrop] = useState<DropSpot | null>(null)
   const dragRef = useRef<DragItem | null>(null)
@@ -870,30 +874,41 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
     details: () => <DetailsEditor details={study.details ?? []} onStart={remember} onChange={(details, undoable) => change((s) => ({ ...s, details }), undoable)} />,
   }
 
-  // ── Publishing ──
+  // ── Save draft and Push to git ──
+  // "Save draft" (the old Publish) writes the real file; "Push to git" sends it to GitHub.
+  const unpushed = published !== null && published !== pushed
   const publish = async () => {
-    const saved = await api({ action: "save", study }) // make sure the draft is the very latest
+    const saved = await api({ action: "save", study }) // make sure the autosave is the very latest
     const result = saved.error ? saved : await api({ action: "publish", id: study.id })
     if (result.error) return setProblem(result.error)
     setPublished(toMarkdown(result.study as CaseStudy))
     setPanel(null)
     setProblem("")
   }
+  const push = async () => {
+    const result = await api({ action: "push", id: study.id, title: study.pageTitle ?? study.title })
+    if (result.error) return setProblem(result.error)
+    setPushed(published) // what was pushed is the saved file
+    setPushLink(typeof result.url === "string" ? result.url : "")
+    setPanel(null)
+    setProblem("")
+  }
   const discard = async () => {
-    if (!confirm(published === null ? "Delete this unpublished case study?" : "Throw away every unpublished change?")) return
+    if (!confirm(published === null ? "Delete this case study? It was never saved." : "Throw away every change since the last save?")) return
     const result = await api({ action: "discard", id: study.id })
     if (result.error) return setProblem(result.error)
     if (published === null) router.push("/edit")
-    else window.location.reload() // load the published version back in
+    else window.location.reload() // load the saved version back in
   }
 
   const status =
     uploading ? uploading
-    : problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't save"}</span>
-    : saveState === "saving" ? "Saving draft…"
-    : !unpublished ? "Published"
-    : published === null ? "Draft, never published"
-    : "Draft saved, not published"
+    : problem || saveState === "error" ? <span style={danger}>{problem || "Couldn't autosave"}</span>
+    : saveState === "saving" ? "Autosaving…"
+    : unpublished ? (published === null ? "Autosaved, never saved" : "Autosaved, not saved")
+    : unpushed ? "Saved, not pushed"
+    : pushLink ? <a href={pushLink} target="_blank" rel="noreferrer" className="underline">Pushed: live in about 2 minutes</a>
+    : "Saved and pushed"
 
   return (
     <>
@@ -911,7 +926,16 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         {/* The draft as visitors will see it, in a new tab (waits for the autosave first) */}
         <button className={chip} onClick={async () => { await api({ action: "save", study }); window.open(`/edit/view/${study.id}`, "_blank") }}>View</button>
         {unpublished && <button className={chip} onClick={discard}>Discard</button>}
-        <button className="rounded-md px-3 py-1 text-sm disabled:opacity-40" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={!unpublished} onClick={() => setPanel("publish")}>Publish…</button>
+        <button className={chip} disabled={!unpublished} onClick={() => setPanel("publish")} title="Writes the case study's file on this Mac (not live yet)">Save draft…</button>
+        <button
+          className="rounded-md px-3 py-1 text-sm disabled:opacity-40"
+          style={{ background: "var(--text)", color: "var(--bg)" }}
+          disabled={!unpushed}
+          onClick={() => setPanel("push")}
+          title={unpublished ? "Pushes the last saved draft: save first to include your newest edits" : "Sends the saved file to GitHub, which puts it live"}
+        >
+          Push to git…
+        </button>
       </div>
 
       {panel === "settings" && <SettingsSheet study={study} onClose={() => setPanel(null)} onChange={(next) => change(() => next, false)} onStart={remember} />}
@@ -921,8 +945,33 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         </Sheet>
       )}
       {panel === "publish" && (
-        <Sheet title="Publish" onClose={() => setPanel(null)}>
-          <PublishReview before={published ?? ""} after={markdown} isNew={published === null} handBuilt={handBuilt} id={study.id} onPublish={publish} problem={problem} />
+        <Sheet title="Save draft" onClose={() => setPanel(null)}>
+          <ChangeReview
+            before={published ?? ""}
+            after={markdown}
+            file={`content/case-studies/${study.id}.md`}
+            isNew={published === null}
+            note={`Saving writes the file on this Mac. Nothing goes live until you Push to git${handBuilt ? `, and the hand-built app/${study.id}/page.tsx shows instead until it's deleted` : ""}.`}
+            action="Save draft"
+            busyAction="Saving…"
+            onConfirm={publish}
+            problem={problem}
+          />
+        </Sheet>
+      )}
+      {panel === "push" && (
+        <Sheet title="Push to git" onClose={() => setPanel(null)}>
+          <ChangeReview
+            before={pushed ?? ""}
+            after={published ?? ""}
+            file={`content/case-studies/${study.id}.md`}
+            isNew={pushed === null}
+            note={`Sends the saved file, and any images or videos uploaded for this case study, to GitHub's main branch. Vercel then puts it live, in about 2 minutes. Nothing else in this folder goes with it.${unpublished ? " Your newest edits aren't saved yet, so they stay behind: save first to include them." : ""}`}
+            action="Push to git"
+            busyAction="Pushing…"
+            onConfirm={push}
+            problem={problem}
+          />
         </Sheet>
       )}
     </>
@@ -1095,7 +1144,18 @@ function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy
   )
 }
 
-function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem }: { before: string; after: string; isNew: boolean; handBuilt: boolean; id: string; onPublish: () => Promise<void>; problem: string }) {
+/** What a step will change in the file, as a diff, with a button to go ahead. Used by both Save draft and Push to git. */
+function ChangeReview({ before, after, file, isNew, note, action, busyAction, onConfirm, problem }: {
+  before: string
+  after: string
+  file: string
+  isNew: boolean
+  note: string
+  action: string
+  busyAction: string
+  onConfirm: () => Promise<void>
+  problem: string
+}) {
   const lines = useMemo(() => diffLines(before, after), [before, after])
   const added = lines.filter((l) => l.kind === "+").length
   const removed = lines.filter((l) => l.kind === "-").length
@@ -1108,9 +1168,7 @@ function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem
   return (
     <div className="space-y-4 text-sm">
       <p style={{ color: "var(--text-2)" }}>
-        {isNew ? `Creates content/case-studies/${id}.md.` : `Updates content/case-studies/${id}.md: ${added} line${added === 1 ? "" : "s"} added, ${removed} removed.`}{" "}
-        Publishing writes the file git sees. To put it on the live site, commit and push it like any other change
-        {handBuilt ? `, and delete the hand-built app/${id}/page.tsx, which shows instead until then` : ""}.
+        {isNew ? `Creates ${file}.` : `Changes ${file}: ${added} line${added === 1 ? "" : "s"} added, ${removed} removed.`} {note}
       </p>
       <pre className="overflow-x-auto rounded-lg border p-2 text-[11px] leading-relaxed" style={{ borderColor: "var(--border-2)", fontFamily: "ui-monospace, monospace" }}>
         {lines.map((l, i) =>
@@ -1122,8 +1180,8 @@ function PublishReview({ before, after, isNew, handBuilt, id, onPublish, problem
         )}
       </pre>
       {problem && <p style={danger}>{problem}</p>}
-      <button className="rounded-md px-3 py-1.5 text-sm" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={busy} onClick={async () => { setBusy(true); await onPublish(); setBusy(false) }}>
-        {busy ? "Publishing…" : "Publish"}
+      <button className="rounded-md px-3 py-1.5 text-sm" style={{ background: "var(--text)", color: "var(--bg)" }} disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); setBusy(false) }}>
+        {busy ? busyAction : action}
       </button>
     </div>
   )
