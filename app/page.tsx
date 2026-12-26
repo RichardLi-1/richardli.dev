@@ -397,7 +397,8 @@ export default function PersonalWebsite() {
                             text button. Every Glisse button is 40px tall and an icon-only one is a
                             40px circle, so the two line up without any size maths. */}
                         {hoveredId === project.id && (githubLink || (externalLink && !externalOnly)) && (
-                          <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6 }}>
+                          // card-actions: these buttons bend the picture behind them at their rim (globals.css, "Refraction")
+                          <div className="card-actions" style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 6 }}>
                             {githubLink && (
                               <Button
                                 // The HDR light rides along in the icon: as a child, it would make
