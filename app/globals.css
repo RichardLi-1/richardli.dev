@@ -643,7 +643,7 @@ html.dark {
   --hdr-text-hover: 0.16; /* a word that glows only while hovered (the header's name): about 1.4x */
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
-  --hdr-cursor: 0.3; /* light mode's pointer dot as light, laid on the page: about 1.7x white */
+  --hdr-cursor: 0.22; /* light mode's pointer dot as light, laid on the page: about 1.5x white (0.3 was too bright) */
 }
 .hdr-light, .tpd-hdr-ring { display: none; }
 @media (dynamic-range: high) {
