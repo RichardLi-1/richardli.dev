@@ -18,9 +18,14 @@ export const MIN_CHROMIUM = 157
 //   - Until 27.0, an HDR image "would flicker and lose their HDR appearance when overlapping
 //     layers animate" (Safari 27 release notes). Here something is always animating: page
 //     fades, hover transitions, the pointer.
-// So 27 is the oldest version allowed. WebKit's own HDR switch is checked as well (hdrImages
-// below), because on a Mac it also depends on the macOS version, which Safari doesn't reveal.
-export const MIN_SAFARI = 27
+// So 26.2 is the oldest version allowed: from there the light draws, and the flicker (26.x
+// only) is something you can see and switch off, with the "Turn HDR off" item in the mobile
+// menu (only shown where the glow can work). It used to be 27, which kept iOS 26 out.
+// WebKit's own HDR switch is checked as well (hdrImages below), because on a Mac it also
+// depends on the macOS version, which Safari doesn't reveal.
+// Versions are written as major × 100 + minor (26.2 is 2602, 27.3 is 2703) so they compare as
+// plain numbers: as decimals, 26.10 would wrongly read as older than 26.2.
+export const MIN_SAFARI = 2602
 
 // Safari is switched on one kind of device at a time.
 // iPhone and iPad: on. Not yet seen on a real iPhone, but anything there that would look
@@ -33,7 +38,7 @@ export const SAFARI_ON_MAC = false
 
 /** What's known about Safari, if this is Safari. */
 export interface SafariFacts {
-  version: number // the major version, from "Version/27.3" in the user agent
+  version: number // major × 100 + minor: "Version/27.3" in the user agent is 2703
   touch: boolean // an iPhone or iPad. (An iPad's Safari says "Macintosh", but it has a touchscreen.)
   hdrImages: boolean // WebKit's own switch for HDR images (see readSafari)
 }
@@ -65,12 +70,13 @@ const NOT_SAFARI = /Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg\/|OPiOS|OPR\/|OPT\/|F
  */
 export function readSafari(userAgent: string, maxTouchPoints: number, hdrImages: boolean): SafariFacts | null {
   if (NOT_SAFARI.test(userAgent)) return null
-  const match = /Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari\//.exec(userAgent)
+  const match = /Version\/(\d+)(?:\.(\d+))?[\d.]* (?:Mobile\/\S+ )?Safari\//.exec(userAgent)
   if (!match) return null
   const iPhoneOrIPad = /iPhone|iPad|iPod/.test(userAgent)
   // iPads ask for desktop sites, so their Safari claims to be a Mac. A Mac has no touchscreen.
   const iPadClaimingMac = /Macintosh/.test(userAgent) && maxTouchPoints > 1
-  return { version: parseInt(match[1], 10), touch: iPhoneOrIPad || iPadClaimingMac, hdrImages }
+  const version = parseInt(match[1], 10) * 100 + parseInt(match[2] ?? "0", 10) // "26.2" -> 2602
+  return { version, touch: iPhoneOrIPad || iPadClaimingMac, hdrImages }
 }
 
 /** True if this browser and screen are a combination the glow is known to work on. */
@@ -94,4 +100,30 @@ function canShowInSafari(safari: SafariFacts): boolean {
   // newer) and on macOS 26 and newer. On an older macOS, Safari 26 and 27 still install, but
   // there the switch is an off-by-default developer setting, and the light would be plain white.
   return safari.hdrImages
+}
+
+// ── The visitor's own switch (the "Turn HDR off / on" item in the mobile menu) ──
+// Kept in localStorage so it lasts between visits. components/hdr-glow.tsx reads it, and
+// both sides send HDR_STATE_EVENT when something changes, so the menu and the glow stay in step.
+// 📖 Learn: localStorage, CustomEvent on window
+
+const PREF_KEY = "hdr_glow_pref"
+export const HDR_STATE_EVENT = "hdr-state-change"
+
+/** True unless the visitor switched the glow off. Storage blocked counts as on (the default). */
+export function hdrPreferenceOn(): boolean {
+  try {
+    return localStorage.getItem(PREF_KEY) !== "off"
+  } catch {
+    return true
+  }
+}
+
+/** Saves the visitor's choice and tells the glow (and the menu) to update. */
+export function setHdrPreference(on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(PREF_KEY)
+    else localStorage.setItem(PREF_KEY, "off")
+  } catch {}
+  window.dispatchEvent(new Event(HDR_STATE_EVENT))
 }
