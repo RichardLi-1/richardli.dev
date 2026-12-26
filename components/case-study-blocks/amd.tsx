@@ -237,11 +237,39 @@ function AmdTakeawayTechNerds() {
         <p style={{ color: "var(--text-2)" }}>I used to believe that my childhood of binging Linus Tech Tips daily gave me no edge as I pursued software, or that I need to specialize my knowledge in strictly one area, but some of the best engineers I worked with were also gamers and PC building enthusiasts, who always had answers to my questions ranging from software design to Corsair power cables. I think this fundamentally changed the way I see software, away from a grind and more as an extension of my passion for tech, like it was as a kid!</p>
         {/* Portrait photo, so the frame is capped at max-w-sm (384px): at the column's full
             width a 3:4 image would be about 1000px tall and bury the other takeaways.
-            .photo-frame (app/globals.css) draws the frame, mat, shadow and slight tilt.
+            .photo-frame (app/globals.css) draws the paper, its shadow and slight tilt.
             mt-6 instead of mt-4: the tilted top corner lifts a few px, so it needs a bit
             more room under the paragraph.
             📖 Learn: Tailwind max-width (max-w-sm), the <figure> element */}
         <figure className="photo-frame mt-6 max-w-sm">
+          {/* The torn edge. .photo-frame::before (app/globals.css) points at this filter
+              with filter: url(#torn-paper-edge). It does two things:
+                1. feTurbulence paints random cloudy noise ("fractalNoise"). baseFrequency
+                   0.04 means bumps about 25px apart; numOctaves 4 adds three finer layers
+                   on top (12px, 6px, 3px), the small jagged fibres of a real tear. seed
+                   picks one fixed pattern, so the tear looks the same on every visit.
+                2. feDisplacementMap moves each pixel of the paper by the noise: the red
+                   channel pushes it sideways, green up or down, by up to scale / 2 px.
+                   Inside the paper every pixel is the same colour, so moving them
+                   changes nothing; only the edge, where paper meets nothing, gets ragged.
+              x/y/width/height make the filter's canvas a bit bigger than the paper, so
+              edges pushed outward aren't cut off. colorInterpolationFilters="sRGB" keeps
+              the noise centred on "no movement" (the default, linearRGB, shifts it).
+              The <svg> itself is 0 by 0 and absolute, so it takes no space on the page.
+              📖 Learn: SVG filters (feTurbulence, feDisplacementMap) */}
+          <svg aria-hidden="true" width="0" height="0" className="absolute">
+            <filter
+              id="torn-paper-edge"
+              x="-5%"
+              y="-5%"
+              width="110%"
+              height="110%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves={4} seed={7} result="noise" />
+              <feDisplacementMap in="SourceGraphic" in2="noise" scale={8} xChannelSelector="R" yChannelSelector="G" />
+            </filter>
+          </svg>
           <CaseStudyImage
             src="/images/projects/amd/pc-build.webp"
             alt="A PC on an open test bench in the AMD lab: tower CPU cooler and RGB RAM on the motherboard, a Corsair RM850x power supply and its cables below, and a monitor showing the Windows desktop behind it"
@@ -249,7 +277,7 @@ function AmdTakeawayTechNerds() {
             width={1200}
             height={1600}
             loading="lazy"
-            // No squircle/rounded classes here: a print behind a mat has square corners
+            // No squircle/rounded classes here: a print has square corners
             className="w-full h-auto"
           />
         </figure>

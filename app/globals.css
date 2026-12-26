@@ -61,13 +61,10 @@
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
   --cursor-glass-alpha: 0.45; /* the glass bead's tint (.ipad-cursor-lens), dark mode. Bending a black page still shows black, so the tint is what makes the bead visible: 0.2 came out about 37/255 on black (hard to see); 0.45 is about 83, close to the old flat dot's 92 */
-  /* Picture frame around a photo (.photo-frame). The mat stays cream in both themes
-     because real mats are, but it's dimmed here so it doesn't glare on the black page.
-     The moulding is a warm charcoal, lighter than --bg, so the frame's edge still
-     shows up against pure black. */
-  --frame-moulding: #3a342e;
-  --frame-mat: #d3cdc1;
-  --frame-shadow: rgba(0, 0, 0, 0.8);
+  /* Torn paper behind a photo (.photo-frame). Cream paper, dimmed here so it doesn't
+     glare on the black page. */
+  --paper: #d3cdc1;
+  --paper-shadow: rgba(0, 0, 0, 0.8);
   /* Agent orb (components/agent-orb.tsx): monochrome, after iOS 27's Siri, which
      is a dark capsule lit by bright white light. Dark in both themes (iOS 27's
      Siri has no light mode), so these aren't redefined under .light. */
@@ -120,12 +117,10 @@
   --cursor-beam-alpha: 0.85;
   --cursor-platter-alpha: 0.1;
   --cursor-glass-alpha: 0.16;
-  /* Picture frame (.photo-frame): a near-black frame with a bright white mat, the
-     classic gallery look on a cream wall. The shadow is a warm brown instead of
-     grey so it matches the cream page. */
-  --frame-moulding: #2a2622;
-  --frame-mat: #fdfcf9;
-  --frame-shadow: rgba(58, 44, 30, 0.28);
+  /* Torn paper (.photo-frame): bright white paper on the cream page. The shadow is a
+     warm brown instead of grey so it matches the cream page. */
+  --paper: #fdfcf9;
+  --paper-shadow: rgba(58, 44, 30, 0.28);
 
   --background: 40 15% 95%;
   --foreground: 25 10% 10%;
@@ -1782,62 +1777,60 @@ html.hc.light select {
   img[data-case-study-image] { animation-name: none !important; }
 }
 
-/* ── Framed photo (PC build photo in app/amd/page.tsx) ──────────── */
-/* Makes a photo look like a real picture frame hung slightly crooked on the page.
-   One element draws all three layers of a real frame:
-     border  = the moulding (the outer wooden/painted frame)
-     padding = the mat (the card between the frame and the print), coloured by `background`
-     <img>   = the print itself, sitting inside the padding
-   Colours are the --frame-* vars in the two theme blocks at the top of this file.
-   📖 Learn: CSS box model (content, padding, border) */
+/* ── Torn paper photo (PC build photo, amd-takeaway-tech-nerds block) ── */
+/* Makes a photo look like a print on a small sheet of paper with slightly torn edges,
+   lying a bit crooked on the page. Two layers:
+     ::before = the paper. It fills the figure, sits behind the photo (z-index: -1),
+                and its outline is roughed up by the SVG filter #torn-paper-edge,
+                which lives next to the photo in components/case-study-blocks/amd.tsx
+     <img>    = the photo, inset by the padding so a thin strip of paper shows around it
+   The tear only touches ::before, so the photo itself keeps clean straight edges.
+   Colours are --paper and --paper-shadow in the two theme blocks at the top of this file. */
 .photo-frame {
-  border: 8px solid var(--frame-moulding);
-  padding: 20px;
-  background: var(--frame-mat);
-  border-radius: 2px; /* real frames are square; 2px only softens the hard pixel corner */
-
-  /* Each comma-separated shadow is its own layer:
-     1. inset: the moulding's inner lip casting a small shadow onto the edge of the mat
-        (inset shadows paint over the padding but under the <img>, so the photo is untouched)
-     2. 0 0 0 1px ring: a hairline edge around the moulding. --border-2 is a light line in
-        dark mode and a dark line in light mode, so the frame separates from either page
-     3. a tight shadow right where the frame touches the wall
-     4. a wide, blurred shadow pushed 18px down so the frame looks like it's floating just
-        off the wall. The negative spread (-12px) shrinks it so it doesn't peek out the sides
-     On the pure-black dark mode page, 3 and 4 can't show (nothing is darker than black),
-     so layers 1 and 2 give the depth there. The rgba(0,0,0,...) values aren't theme vars
-     because they only ever sit on the mat, which is cream in both themes.
-     📖 Learn: box-shadow layering (inset, spread, multiple shadows) */
-  box-shadow:
-    inset 0 2px 6px rgba(0, 0, 0, 0.35),
-    0 0 0 1px var(--border-2),
-    0 2px 4px var(--frame-shadow),
-    0 18px 32px -12px var(--frame-shadow);
-
-  /* Slightly crooked, like it was hung by hand. Negative = counterclockwise.
+  position: relative; /* lets ::before use inset: 0 to cover exactly this box */
+  /* Starts a new stacking context, so the paper's z-index: -1 puts it behind the
+     photo but still inside this figure, not behind the whole page.
+     📖 Learn: CSS stacking contexts (isolation: isolate) */
+  isolation: isolate;
+  /* The strip of paper around the photo. The tear moves the edge in or out by up to
+     about 4px, so 12px always leaves some paper between the tear and the photo. */
+  padding: 12px;
+  /* Slightly crooked, like it was dropped on the page. Negative = counterclockwise.
      transform only changes how the box is drawn, not the layout: the text around it
      doesn't move. It turns around its centre (the default transform-origin), so the
-     corners that poke out are split evenly between the left and right sides instead
-     of all swinging out one side (which `transform-origin: top center`, a "nail", would do).
+     corners that poke out are split evenly between the left and right sides.
      📖 Learn: CSS transform rotate(), transform-origin */
   transform: rotate(-1.5deg);
 }
-
-/* The print: square corners, plus a hairline like the cut edge of the mat's window */
+.photo-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper);
+  /* Filters run left to right: first url() tears the edge, then the drop-shadows are
+     drawn from the torn shape, so the shadow follows the rips. (box-shadow can't do
+     that: it always draws a plain rectangle.) Two shadows: a tight one where the paper
+     touches the page and a soft wide one, as if it's lifting very slightly.
+     On the pure-black dark mode page the shadows can't show; the light paper on black
+     is contrast enough there.
+     📖 Learn: CSS filter with url() to an SVG filter, filter: drop-shadow() vs box-shadow */
+  filter: url(#torn-paper-edge) drop-shadow(0 1px 1px var(--paper-shadow))
+    drop-shadow(0 6px 10px var(--paper-shadow));
+}
+/* The photo: square corners, like a real print */
 .photo-frame img {
   border-radius: 0;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
-/* Phones: here the frame fills the whole text column (about 300px wide on a 375px
+/* Phones: here the paper fills the whole text column (about 300px wide on a 375px
    phone), so there's no spare space beside it. At 1deg the turned corners stick out
    only about 3px on each side, well inside the 16px page gutter, so nothing scrolls
-   sideways. A thinner frame and mat also leave more room for the photo itself.
+   sideways. A thinner paper strip also leaves more room for the photo itself.
    767px is the same "mobile" breakpoint as --page-gutter above. */
 @media (max-width: 767px) {
   .photo-frame {
-    border-width: 6px;
-    padding: 14px;
+    padding: 10px;
     transform: rotate(-1deg);
   }
 }
