@@ -39,7 +39,7 @@ Draw and edit lines.
 
 ### Six-agent AI council
 
-An 11-node StateGraph. Two planners, one NIMBY.
+An 11-node StateGraph. Two planners, one NIMBY (not in my back yard, or opposer to a project).
 
 ::custom transitplanner-council-graph
 
