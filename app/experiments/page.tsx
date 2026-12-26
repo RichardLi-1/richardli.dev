@@ -47,9 +47,25 @@ function OrbVisual() {
 // then the image fades in. Knowing the shape up front (IMAGE_SIZES) is what keeps the masonry
 // columns from jumping as images arrive. Images with no known size (outside public/images/projects)
 // get a 16:10 box that gives way to the real shape on load.
-// How wide a card is, for picking an image file: one column on phones and small tablets,
-// two from 832px wide, three from 1224px (the `columns: "360px 3"` gallery below).
-const CARD_SIZES = "(max-width: 831px) 100vw, (max-width: 1223px) 50vw, 33vw"
+// How wide a card is, for picking an image file. The gallery below is CSS columns at least
+// 360px wide with 32px gaps (`columns: "360px 3"`), inside the page's side padding: 16px a
+// side on phones, 40px from 768px (`px-[var(--page-gutter)] md:px-10` on <main>). So:
+//   up to 767px:   one column   = the window minus 2 × 16px
+//   768 to 831px:  one column   = the window minus 2 × 40px
+//   832 to 1223px: two columns  = (window - 80px padding - one 32px gap) / 2
+//   1224px and up: three        = (window - 80px padding - two 32px gaps) / 3
+// WHY exact: the browser multiplies this width by the screen's pixel density and downloads
+// the next file size up. The old "100vw / 50vw / 33vw" ignored the padding and gaps, so it
+// sometimes landed one size too big: an iPhone Pro Max got the 1920px file (1200px is
+// enough) and a 1920px wide 2x screen too. Too big only wastes bytes and too small looks
+// soft, so when unsure (e.g. a scrollbar taking width) these round up, never down.
+// 📖 Learn: the img sizes attribute with calc()
+const CARD_SIZES = [
+  "(max-width: 767px) calc(100vw - 32px)",
+  "(max-width: 831px) calc(100vw - 80px)",
+  "(max-width: 1223px) calc((100vw - 112px) / 2)",
+  "calc((100vw - 144px) / 3)",
+].join(", ")
 
 function ExperimentImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const size = IMAGE_SIZES[src]
