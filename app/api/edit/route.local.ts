@@ -5,6 +5,8 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { NextResponse, type NextRequest } from "next/server"
+// sharp: the image library Next.js itself uses to resize images, so it's already installed
+import sharp from "sharp"
 import { ID_PATTERN, newCaseStudy, slugify } from "@/lib/case-study"
 import { discardDraft, hasHandBuiltPage, listForEditor, publishDraft, readMarkdown, writeCaseStudy } from "@/lib/case-study-files"
 import { pushCaseStudy, pushedMarkdown } from "@/lib/case-study-git"
@@ -16,6 +18,22 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"])
 const IMAGE_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
 const VIDEO_TYPES: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm" }
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
+
+// JPEG and PNG uploads are saved as WebP, at most 2400px wide. A phone photo is often 3 to 5 MB
+// (one 2.9 MB photo even made "Push to git" fail); as WebP it's usually under 0.3 MB and looks
+// the same on the page, which shows images at most about 1200px wide (2400 for sharp screens).
+// - rotate() with no angle applies the photo's orientation tag (phones store "this way up"
+//   separately), so the saved file isn't sideways.
+// - PNGs are often screenshots with text, so they use near-lossless mode, which keeps edges crisp.
+// - GIFs (they can be animated), WebP and AVIF are already web formats and are kept as they are.
+// 📖 Learn: WebP, lossy vs near-lossless compression, EXIF orientation
+const CONVERT_TO_WEBP = new Set(["image/jpeg", "image/png"])
+const MAX_IMAGE_WIDTH = 2400
+
+async function toWebp(bytes: Buffer, type: string): Promise<Buffer> {
+  const image = sharp(bytes).rotate().resize({ width: MAX_IMAGE_WIDTH, withoutEnlargement: true })
+  return type === "image/png" ? image.webp({ nearLossless: true, quality: 80 }).toBuffer() : image.webp({ quality: 82 }).toBuffer()
+}
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024 // big files slow the site down for everyone: compress first
 const MEDIA_FILE = /\.(png|jpe?g|webp|gif|avif|svg|mp4|mov|webm)$/i
 
@@ -102,8 +120,18 @@ export async function POST(request: NextRequest) {
     const folder = isVideo ? ["videos", "projects", id] : ["images", "projects", id]
     const dir = path.join(PUBLIC, ...folder)
     mkdirSync(dir, { recursive: true })
-    const name = freeName(dir, slugify(file.name.replace(/\.[^.]+$/, "")) || (isVideo ? "video" : "image"), ext)
-    writeFileSync(path.join(dir, name), Buffer.from(await file.arrayBuffer()))
+    let bytes: Buffer = Buffer.from(await file.arrayBuffer())
+    let savedExt = ext
+    if (CONVERT_TO_WEBP.has(file.type)) {
+      try {
+        bytes = await toWebp(bytes, file.type)
+        savedExt = "webp"
+      } catch {
+        return error("Couldn't read that image: is the file damaged?")
+      }
+    }
+    const name = freeName(dir, slugify(file.name.replace(/\.[^.]+$/, "")) || (isVideo ? "video" : "image"), savedExt)
+    writeFileSync(path.join(dir, name), bytes)
     return NextResponse.json({ src: `/${folder.join("/")}/${name}` })
   }
 
