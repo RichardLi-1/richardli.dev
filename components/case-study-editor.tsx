@@ -191,14 +191,15 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
   // Open while the text just before the cursor is "/" plus letters, at the very start or after
   // a space: "/", "/co", "Some text /img". `start` is where the "/" is, so picking can remove it.
   // 📖 Learn: textarea selectionStart (the cursor's position in the text)
-  const [slash, setSlash] = useState<{ query: string; start: number } | null>(null)
+  const [slash, setSlash] = useState<{ query: string; start: number; above: boolean } | null>(null)
   const [pick, setPick] = useState(0) // which match Enter would choose
   const matches = slash ? ADD_CHOICES.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(slash.query.toLowerCase())) : []
   const checkSlash = (el: HTMLTextAreaElement) => {
     if (!onSlash) return
     const upToCursor = el.value.slice(0, el.selectionStart)
     const m = upToCursor.match(/(^|\s)\/([a-z0-9]*)$/i)
-    setSlash(m ? { query: m[2], start: upToCursor.length - m[2].length - 1 } : null)
+    const above = window.innerHeight - el.getBoundingClientRect().bottom < MENU_ROOM // too close to the bottom: open upward
+    setSlash(m ? { query: m[2], start: upToCursor.length - m[2].length - 1, above } : null)
     setPick(0)
   }
   const choose = (choice: AddChoice) => {
@@ -261,7 +262,7 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
       <span className="relative inline-block w-full align-top">
         {box}
         {slash && matches.length > 0 && (
-          <span className="absolute left-0 top-full z-40 mt-1 grid max-h-[50vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
+          <span className={`absolute left-0 z-[80] grid max-h-[50vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg ${slash.above ? "bottom-full mb-1" : "top-full mt-1"}`} style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
             {matches.map(({ choice, label, hint, Icon }, i) => (
               <button
                 key={label}
@@ -503,8 +504,13 @@ const ADD_CHOICES: { choice: AddChoice; label: string; hint: string; Icon: Lucid
  * A "+" button and the menu it opens. `look` picks the button: a small icon (beside a block),
  * a labelled chip (end of a section), or a round one (on the line between two blocks).
  */
+// A menu is about 600px tall. With less room than this under its button it opens upward
+// instead, or its last items would hide behind the floating bar at the bottom of the screen.
+const MENU_ROOM = 420
+
 function AddMenu({ onAdd, look, title }: { onAdd: (choice: AddChoice) => void; look: "icon" | "chip" | "round"; title: string }) {
   const [open, setOpen] = useState(false)
+  const [above, setAbove] = useState(false) // open upward (not enough room below)
   // Escape closes the menu, as it would any menu
   useEffect(() => {
     if (!open) return
@@ -518,12 +524,21 @@ function AddMenu({ onAdd, look, title }: { onAdd: (choice: AddChoice) => void; l
     : iconButton
   return (
     <span className="relative inline-block">
-      <button className={button} onClick={() => setOpen((o) => !o)} aria-label={title} aria-expanded={open} title={title}>
+      <button
+        className={button}
+        onClick={(e) => {
+          setAbove(window.innerHeight - e.currentTarget.getBoundingClientRect().bottom < MENU_ROOM)
+          setOpen((o) => !o)
+        }}
+        aria-label={title}
+        aria-expanded={open}
+        title={title}
+      >
         <Plus className="h-3.5 w-3.5" />{look === "chip" && "Add a block or section"}
       </button>
       {open && (
         <span
-          className="absolute left-0 top-full z-40 mt-1 grid max-h-[60vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg"
+          className={`absolute left-0 z-[80] grid max-h-[60vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg ${above ? "bottom-full mb-1" : "top-full mt-1"}`}
           style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}
           onMouseLeave={() => setOpen(false)}
         >
@@ -1024,7 +1039,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
       <CaseStudyView study={study} edit={hooks} />
 
       {/* ── Floating bar ── */}
-      <div data-agent-ignore className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-xl border px-3 py-2 text-sm shadow-xl" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
+      {/* whitespace-nowrap: with Save draft and Push to git the bar got wide enough that labels wrapped */}
+      <div data-agent-ignore className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border px-3 py-2 text-sm shadow-xl" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
         <a href="/edit" className="hover:underline" style={{ color: "var(--text-3)" }}>All case studies</a>
         <span className="max-w-[24rem] truncate px-2 text-xs" style={{ color: "var(--text-3)" }} title={handBuilt ? `The live page is still the hand-built app/${study.id}/page.tsx` : undefined}>
           {status}{handBuilt ? " · live page still hand-built" : ""}

@@ -282,6 +282,10 @@ function writeBlock(block: Block): string {
   }
 }
 
+/** An image, video or YouTube block that doesn't point at anything yet. */
+const isEmptyMedia = (b: Block) =>
+  (b.type === "image" && !b.image.src.trim()) || (b.type === "video" && !b.video.src.trim()) || (b.type === "embed" && !b.src.trim())
+
 /** Turns a CaseStudy back into its Markdown file. Always the same output for the same study. */
 export function toMarkdown(study: CaseStudy): string {
   const header: string[] = []
@@ -321,7 +325,10 @@ export function toMarkdown(study: CaseStudy): string {
 
   const body = study.sections.map((section) => {
     const anchor = section.id === slugify(section.title) ? "" : ` {#${section.id}}`
-    const blocks = section.blocks.map(writeBlock).filter(Boolean)
+    // An image, video or YouTube block with nothing chosen yet is a placeholder: it isn't
+    // written. As "![]()" it would read back as a paragraph with an empty link, which the
+    // safety check rightly refuses, so a half-made block blocked "Save draft".
+    const blocks = section.blocks.filter((b) => !isEmptyMedia(b)).map(writeBlock).filter(Boolean)
     return [`## ${oneLine(section.title)}${anchor}`, ...blocks].join("\n\n")
   })
   return `---\n${header.join("\n")}\n---\n\n${body.join("\n\n")}\n`
