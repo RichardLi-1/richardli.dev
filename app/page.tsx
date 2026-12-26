@@ -372,7 +372,6 @@ export default function PersonalWebsite() {
                               // "cover" in both layouts: the window's media box already has the
                               // media's exact shape, so nothing is cropped.
                               <WindowFrame
-                                title={project.title}
                                 contentAspect={(project as { windowFrame: { aspect: number } }).windowFrame.aspect}
                               >
                                 {/* object-bottom: any trimming comes off the top (see windowFrame in mainProjects.ts) */}
