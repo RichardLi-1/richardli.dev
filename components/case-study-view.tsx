@@ -26,7 +26,7 @@ import { CollapsibleDetails, itemVariants } from "@/components/collapsible-detai
 import { RelatedProjects } from "@/components/related-projects"
 import { SyntaxCodeBlock } from "@/components/syntax-code-block"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
-import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
+import { CustomBlock } from "@/components/case-study-custom-block" // loads only the page's own blocks
 import { AppStoreIcon } from "@/components/icons/app-store-icon"
 import { useIsPanel } from "@/hooks/use-is-panel"
 import placeholders from "@/lib/image-placeholders.json"
@@ -123,19 +123,6 @@ function LoopingVideo({ video, className }: { video: Video; className: string })
       disablePictureInPicture
       disableRemotePlayback
     />
-  )
-}
-
-function CustomBlock({ name }: { name: string }) {
-  const custom = CUSTOM_BLOCKS[name]
-  if (custom) return <custom.Component />
-  // A typo or a removed component: show nothing to visitors, but say so while developing.
-  // 📖 Learn: process.env.NODE_ENV ("development" in npm run dev/edit, "production" in builds)
-  if (process.env.NODE_ENV === "production") return null
-  return (
-    <div className="my-4 border border-dashed p-4 text-sm" style={{ borderColor: "var(--text-4)", color: "var(--text-3)" }}>
-      {name ? <>No custom block called &ldquo;{name}&rdquo; in components/case-study-custom-blocks.tsx</> : "Pick a custom block"}
-    </div>
   )
 }
 
