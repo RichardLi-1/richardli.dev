@@ -61,6 +61,10 @@
   --cursor-beam-alpha: 0.9;
   --cursor-platter-alpha: 0.16;
   --cursor-glass-alpha: 0.45; /* the glass bead's tint (.ipad-cursor-lens), dark mode. Bending a black page still shows black, so the tint is what makes the bead visible: 0.2 came out about 37/255 on black (hard to see); 0.45 is about 83, close to the old flat dot's 92 */
+  /* A held nav tab's light on ordinary (non-HDR) screens (.lg-tab-lens::before, below the
+     nav segmented control rules). A faint veil: the lifted lens is about 34/255 here,
+     and 0.1 white takes it to about 56, close to the HDR version's 1.8x. */
+  --lens-press-light: rgb(255 255 255 / 0.1);
   /* Torn paper behind a photo (.photo-frame). Cream paper, dimmed here so it doesn't
      glare on the black page. */
   --paper: #d3cdc1;
@@ -117,6 +121,10 @@
   --cursor-beam-alpha: 0.85;
   --cursor-platter-alpha: 0.1;
   --cursor-glass-alpha: 0.16;
+  /* A held nav tab's light on ordinary screens. Strong, because light glass is already
+     nearly white: the lifted lens is 241/255 (Glisse tints it 3% darker), and 0.8 white
+     takes it to about 252, whiter than the cream bar around it (249, 248, 244). */
+  --lens-press-light: rgb(255 255 255 / 0.8);
   /* Torn paper (.photo-frame): bright white paper on the cream page. The shadow is a
      warm brown instead of grey so it matches the cream page. */
   --paper: #fdfcf9;
@@ -1063,6 +1071,35 @@ html:not(.dark) .lg-segmented:is(.nav-segmented, .nav-segmented-mobile) .lg-segm
 @media (prefers-reduced-motion: reduce) {
   .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):not([data-lifted]) .lg-segmented-thumb { transition: opacity 140ms ease; }
   .lg-segmented:is(.nav-segmented, .nav-segmented-mobile):is([data-hidden], :not(:has([data-selected]))) .lg-segmented-thumb { scale: none; }
+}
+
+/* Held nav tab, ordinary screens: the glass lens that lifts over a pressed tab brightens,
+   as it does on HDR screens (the "Nav magnifier" rules in the HDR block above). Without
+   this it got no brighter here, and in light mode a little darker (Glisse's lens tint).
+   Ordinary white can't go past white, so this is a white veil inside the lens, faint in
+   dark mode and strong in light mode (--lens-press-light, set per theme at the top).
+   - html:not([data-hdr="on"]): only when the HDR light isn't showing. components/hdr-glow.tsx
+     removes data-hdr whenever HDR stops (another screen, the menu switch, High Contrast),
+     so this takes over then.
+   - The mobile bar gets it on every screen: the HDR light was only ever on the desktop nav.
+   - opacity follows Glisse's --lg-lift (0 at rest, 1 fully lifted), so the light swells
+     and fades with the lens itself, with no transition of its own to fall out of step.
+   - z-index 1 puts it above the part of the lens that draws the bent glass (.lg-tab-rim),
+     but the labels are drawn above the whole lens, so they aren't washed out.
+   - Glisse leaves this pseudo-element empty in a segmented control (content: none), so
+     it's free to use.
+   📖 Learn: CSS :not() with attribute selectors, custom properties in calc() */
+html:not([data-hdr="on"]) .lg-segmented.nav-segmented .lg-tab-lens::before,
+.lg-segmented.nav-segmented-mobile .lg-tab-lens::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--lens-press-light);
+  opacity: var(--lg-lift, 0);
+  transition: none;
 }
 
 /* Glass that holds text (.spec-surface: the chat sheet and window, the photo
