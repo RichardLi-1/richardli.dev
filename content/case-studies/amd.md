@@ -14,9 +14,11 @@ mission: Standardize agent data retrieval with a fast, universal, self-evolving 
 
 ## Substrate: data layer for every agent {#substrate}
 
-When I joined, Substrate was a README: an idea for a shared data layer. Our team is building AI agents that run the software lifecycle, from choosing which tests to run to reporting on results. Every one of them needs the same company data. I owned Substrate's design, research and development, evaluations, adoption, and more.
+When I joined, Substrate was a README. I owned Substrate's design, research and development, evaluation, and adoption.
 
 ### The problem
+
+Our team is building AI agents that run the software lifecycle, from choosing which tests to run to reporting on results. Every one of them needs the same company data.
 
 Internal agents all draw on the same sources: the data warehouse, the code, and the requirements system. Each source is built for its own job, and does it well, but agents must reason to connect the data from each of these sources. Each agent also handles its own data access, so as the number of agents grows, similar queries get written and maintained by several agents.
 
