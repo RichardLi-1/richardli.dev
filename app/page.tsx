@@ -41,6 +41,7 @@ const currently = [
   // area as the round 18px logos. 📖 Learn: optical sizing
   { image: "/logos/AMD_BIG.D-64.webp", text: "Applied AI/ML Engineering @ AMD", iconSize: 16 },
   { image: "/logos/waterloo-64.webp", text: "Systems Design Engineering @ UWaterloo" },
+  { image: "/logos/watai-64.webp", text: "Research Lead @ WAT.ai" },
 ]
 
 const currently_more = [
