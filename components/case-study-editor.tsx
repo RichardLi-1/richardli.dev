@@ -15,7 +15,7 @@
 // the change (never changing the old one in place), which is what lets React notice and
 // redraw, and what makes undo a matter of keeping the old copies.
 // 📖 Learn: immutable updates in React state
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowDown, ArrowUp, BookmarkPlus, Code, Copy, Film, GripVertical, Heading2, ImagePlus, List, ListOrdered, MonitorPlay, MoreHorizontal, Pilcrow, Plus, Puzzle, Quote, StickyNote, Trash2, Upload, X, type LucideIcon } from "lucide-react"
 // Renamed on import: the editor also uses the browser's own `new Image()` to measure pictures
@@ -161,22 +161,22 @@ function shortcutFor(e: React.KeyboardEvent): Format | "link" | null {
 }
 
 /**
- * Puts a formatting change into the text box the way typing would, so the box's own undo (⌘Z)
- * can take it back. Setting the text from code (React state, or the box's .value) also works,
- * but it wipes the box's undo history. Only the part that changed is replaced (changedPart).
- * 📖 Learn: document.execCommand("insertText"), why setting a textarea's value clears its undo
+ * Puts a formatting change into the text box the way typing would: through the box's own input
+ * event, so it reaches the box's onChange like a keystroke, and the editor saves it as an undo
+ * step like any other edit (a step of its own, as it changes more than one character). Only the
+ * part that changed is replaced (changedPart).
+ * 📖 Learn: document.execCommand("insertText"), the input event
  */
 function applyToBox(box: HTMLTextAreaElement, result: FormatResult, setText: (text: string) => void) {
   if (result.text !== box.value) {
     const { from, to, insert } = changedPart(box.value, result.text)
     box.setSelectionRange(from, to)
     // execCommand is marked deprecated, but it's still the only way for code to edit a text box
-    // as typing does: it adds an undo step and fires the usual input event, which React passes
-    // on to the box's onChange like any keystroke.
+    // as typing does: it fires the usual input event, which React passes on to the box's
+    // onChange like any keystroke.
     const done = insert ? document.execCommand("insertText", false, insert) : document.execCommand("delete")
     if (!done || box.value !== result.text) {
-      // The browser wouldn't: set the text directly instead (this one change can't be undone
-      // with ⌘Z then), and select once React has drawn the new text
+      // The browser wouldn't: set the text directly instead, and select once React has drawn it
       setText(result.text)
       requestAnimationFrame(() => box.setSelectionRange(result.start, result.end))
       return
@@ -233,7 +233,7 @@ function FormattingHint() {
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, formatted, onStart, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, formatted, onNewStep, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
   value: string
   display: ReactNode
   placeholder: string
@@ -241,7 +241,7 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
   block?: boolean // the display is a block (a list, code) rather than a run of text
   mono?: boolean
   formatted?: boolean // the page draws **bold**, *italic*, `code` and [links] in it: the formatting shortcuts work
-  onStart: () => void
+  onNewStep: () => void // editing starts: the next change is a new undo step
   onChange: (value: string) => void
   onDone?: () => void // editing finished (clicked away, Enter or Escape)
   autoStart?: boolean // open for typing straight away, with the text selected (a new section's title)
@@ -273,9 +273,24 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
   }, [editing, value])
 
   const start = () => {
-    onStart()
+    onNewStep()
     setEditing(true)
   }
+
+  // Undo or redo while the box is open changes its text from outside. React then puts the new
+  // text in the box with the cursor at the very end; put it where the change happened instead.
+  // `sent` is the text as this box last sent it, so its own typing isn't mistaken for that.
+  // useLayoutEffect: before the browser draws, so the cursor never flickers at the end first.
+  // 📖 Learn: useLayoutEffect vs useEffect
+  const sent = useRef(value)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (editing && el && value !== sent.current && document.activeElement === el) {
+      const { from, insert } = changedPart(sent.current, value)
+      el.setSelectionRange(from + insert.length, from + insert.length)
+    }
+    sent.current = value
+  }, [value, editing])
 
   // ── The "/" menu (paragraphs only) ──
   // Open while the text just before the cursor is "/" plus letters, at the very start or after
@@ -313,7 +328,9 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
         value={value}
         placeholder={onSlash ? `${placeholder}, or type / to add a block` : placeholder}
         onChange={(e) => {
-          onChange(multiline ? e.target.value : e.target.value.replace(/\n/g, " "))
+          const next = multiline ? e.target.value : e.target.value.replace(/\n/g, " ")
+          sent.current = next
+          onChange(next)
           checkSlash(e.target)
         }}
         onBlur={() => {
@@ -433,7 +450,7 @@ function MediaPicker({ videos, onPick, onClose }: { videos: boolean; onPick: (sr
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-8" style={{ background: "rgb(0 0 0 / 0.5)" }} onClick={onClose}>
       <div className="flex max-h-full w-full max-w-4xl flex-col rounded-xl border p-4" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }} onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center gap-2">
-          <input autoFocus className={field} placeholder="Search by file name, e.g. bpat" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input autoFocus data-own-undo className={field} placeholder="Search by file name, e.g. bpat" value={query} onChange={(e) => setQuery(e.target.value)} />
           <button className={iconButton} onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
         <div className="grid grid-cols-4 gap-3 overflow-auto">
@@ -475,7 +492,7 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
   value: MediaValue | undefined
   display: ReactNode
   studyId: string
-  onChange: (next: MediaValue | undefined) => void
+  onChange: (next: MediaValue | undefined, typingIn?: "alt" | "label") => void // typingIn: typed into the description or label box
 }) {
   const [picking, setPicking] = useState<"main" | "dark" | "poster" | null>(null)
   const [menu, setMenu] = useState(false)
@@ -548,7 +565,7 @@ function MediaSpot({ kind, value, display, studyId, onChange }: {
         <div className="absolute right-2 top-11 z-20 w-80 space-y-2 rounded-lg border p-3 text-sm shadow-lg" style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
           <label className="block">
             <span className="mb-1 block text-xs" style={{ color: "var(--text-3)" }}>{video ? "What it shows (for screen readers)" : "Description (for screen readers)"}</span>
-            <input className={field} value={video ? video.label : image!.alt} onChange={(e) => onChange(video ? { ...video, label: e.target.value } : { ...image!, alt: e.target.value })} />
+            <input className={field} value={video ? video.label : image!.alt} onChange={(e) => onChange(video ? { ...video, label: e.target.value } : { ...image!, alt: e.target.value }, video ? "label" : "alt")} />
           </label>
           {image && kind !== "icon" && (
             <div className="flex items-center gap-2 text-xs" style={{ color: "var(--text-3)" }}>
@@ -719,29 +736,103 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   const fileClaimed = useRef(false) // a drop spot took the files being dragged right now (see the window listeners)
   const [autoEdit, setAutoEdit] = useState<string | null>(null) // a text to open ready to type, e.g. "sections.3.title"
   const [uploading, setUploading] = useState("") // "Uploading photo.jpg…" while dropped files upload
-  const history = useRef<CaseStudy[]>([]) // earlier versions, for undo
-  const [undoCount, setUndoCount] = useState(0) // only so the Undo button redraws
+  // Undo and redo: copies of the whole case study. Each change makes a new object and leaves the
+  // old one untouched, so keeping the old ones is all undo needs (see the note at the top).
+  const past = useRef<CaseStudy[]>([]) // earlier versions, newest last: what undo goes back to
+  const future = useRef<CaseStudy[]>([]) // versions undone, newest last: what redo goes forward to
+  const current = useRef(initial) // the version on screen, kept in step with `study` (see setVersion)
+  const typing = useRef<{ key: string; at: number; deleting: boolean } | null>(null) // the typing being grouped into one step
+  const [, setHistoryCount] = useState(0) // only so the Undo and Redo buttons redraw
 
   const markdown = useMemo(() => toMarkdown(study), [study])
   const unpublished = markdown !== published
 
-  // ── Changing things ──
-  /** Keeps the current version for undo (the last 100). Called before a change, or when a text edit starts. */
-  const remember = useCallback(() => {
-    setStudy((current) => {
-      history.current = [...history.current.slice(-99), current]
-      return current
-    })
-    setUndoCount((n) => n + 1)
-  }, [])
-  const change = (update: (s: CaseStudy) => CaseStudy, undoable = true) => {
-    if (undoable) remember()
-    setStudy(update)
+  // ── Changing things, undo and redo ──
+  // One history for everything: adding, moving and deleting blocks, and typing. Typing is saved
+  // in small steps (about a word at a time), so ⌘Z steps back gradually even after you've
+  // clicked away from the text, in the order things were done.
+
+  /**
+   * Shows `next`. With `newStep`, the version before it is kept for undo first (the last 200),
+   * and anything undone is forgotten: after a new change there's nothing left to redo.
+   * The version on screen lives in a ref as well as in React state, so two changes in a row
+   * (before React has drawn the first) each start from the latest version.
+   * 📖 Learn: useRef vs useState (a ref changes at once, state on the next render)
+   */
+  const setVersion = (next: CaseStudy, newStep: boolean) => {
+    if (newStep) {
+      past.current = [...past.current.slice(-199), current.current]
+      future.current = []
+      setHistoryCount((n) => n + 1)
+    }
+    current.current = next
+    setStudy(next)
   }
+
+  /** A change that's one undo step of its own: adding, moving or deleting a block, a picture, a link. */
+  const change = (update: (s: CaseStudy) => CaseStudy) => {
+    typing.current = null
+    setVersion(update(current.current), true)
+  }
+
+  /** A change that belongs to the step before it (tidying up after an edit), not a step of its own. */
+  const adjust = (update: (s: CaseStudy) => CaseStudy) => setVersion(update(current.current), false)
+
+  /** The next change starts a new undo step (called when a text box or settings field is clicked into). */
+  const newStep = useCallback(() => {
+    typing.current = null
+  }, [])
+
+  /**
+   * Typing in a text. `key` names the text (e.g. "sections.1.blocks.0.text"); `before` and `after`
+   * are its text before and after this change. Changes to the same text join one undo step,
+   * and a new step starts when:
+   * - you type into a different text, or pause for more than a second
+   * - a new word starts (a letter typed right after a space)
+   * - you switch from typing to deleting, or back
+   * - the change isn't a single character typed or deleted: a paste, a cut, a formatting
+   *   shortcut, deleting a selection. That change is a step of its own.
+   * Without before/after (settings fields), only the text and the pause count.
+   */
+  const type = (key: string, update: (s: CaseStudy) => CaseStudy, before?: string, after?: string) => {
+    const now = Date.now()
+    const edit = before !== undefined && after !== undefined ? changedPart(before, after) : null
+    const deleting = !!edit && edit.insert === "" && edit.to > edit.from
+    const oneCharacter = !edit || (edit.insert.length === 1 && edit.to === edit.from) || (deleting && edit.to - edit.from === 1)
+    const startsWord = !!edit && /\S/.test(edit.insert) && edit.from > 0 && /\s/.test(before![edit.from - 1])
+    const group = typing.current
+    const newStepNow = !group || group.key !== key || now - group.at > 1000 || group.deleting !== deleting || !oneCharacter || startsWord
+    setVersion(update(current.current), newStepNow)
+    // Typing a character (even over a selection) carries on into the next keystrokes; a paste, a
+    // cut or a shortcut ends here, so whatever comes next is a new step
+    typing.current = oneCharacter || edit?.insert.length === 1 ? { key, at: now, deleting } : null
+  }
+
+  /** True if two versions would show the same: undo skips steps that changed nothing. */
+  const sameVersion = (a: CaseStudy, b: CaseStudy) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
   const undo = useCallback(() => {
-    const previous = history.current.pop()
-    if (previous) setStudy(previous)
-    setUndoCount((n) => n + 1)
+    typing.current = null
+    let previous = past.current.pop()
+    while (previous && sameVersion(previous, current.current)) previous = past.current.pop()
+    if (previous) {
+      future.current.push(current.current)
+      current.current = previous
+      setStudy(previous)
+    }
+    setHistoryCount((n) => n + 1)
+  }, [])
+
+  const redo = useCallback(() => {
+    typing.current = null
+    let next = future.current.pop()
+    while (next && sameVersion(next, current.current)) next = future.current.pop()
+    if (next) {
+      past.current.push(current.current)
+      current.current = next
+      setStudy(next)
+    }
+    setHistoryCount((n) => n + 1)
   }, [])
 
   const setSections = (update: (sections: Section[]) => Section[]) => change((s) => ({ ...s, sections: update(s.sections) }))
@@ -868,21 +959,46 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
     return () => clearTimeout(timer)
   }, [study])
 
-  // ⌘S saves now; ⌘Z undoes (outside a text box, where the box's own undo applies)
+  // ⌘S saves now. ⌘Z or Ctrl+Z undoes; ⌘⇧Z, Ctrl+⇧Z, Ctrl+Y or ⌘Y redoes. Everywhere, text boxes
+  // included: they use the editor's history, not their own, so undo is one list in one order.
+  // Ctrl works as well as ⌘ even on a Mac, for anyone used to Ctrl+Z/Ctrl+Y (in a Mac text box
+  // Ctrl+Z does nothing and Ctrl+Y pastes back what Ctrl+K cut, which is rarely what's meant).
+  // A box marked data-own-undo (the picture search) isn't part of the case study and keeps its own.
   useEffect(() => {
+    const ownUndo = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest("[data-own-undo]")
     const onKey = (e: KeyboardEvent) => {
-      const inField = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      if (key === "s") {
         e.preventDefault()
         api({ action: "save", study }).then((r) => setSaveState(r.error ? "error" : "saved"))
-      } else if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey && !inField) {
+        return
+      }
+      if (ownUndo(e.target)) return
+      if (key === "z" && !e.shiftKey) {
         e.preventDefault()
         undo()
+      } else if ((key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey)) {
+        e.preventDefault() // ⌘Y would otherwise open the browser's History page
+        redo()
       }
     }
+    // Undo and Redo from the Edit menu, or a text box's right-click menu, arrive as an input event
+    // asking for the box's own undo. Send them to the editor's history too.
+    // 📖 Learn: beforeinput events, inputType "historyUndo"
+    const onBeforeInput = (e: InputEvent) => {
+      if ((e.inputType !== "historyUndo" && e.inputType !== "historyRedo") || ownUndo(e.target)) return
+      e.preventDefault()
+      if (e.inputType === "historyUndo") undo()
+      else redo()
+    }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [study, undo])
+    window.addEventListener("beforeinput", onBeforeInput)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("beforeinput", onBeforeInput)
+    }
+  }, [study, undo, redo])
 
   // ── Drag handlers ──
   /** Moves the drop line to a spot (or hides it), redrawing only when the spot really changes. */
@@ -1003,9 +1119,9 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           block={isList || last === "code"}
           mono={last === "code"}
           formatted={formatted && last !== "code"}
-          onStart={remember}
-          onChange={(v) => change((s) => setAt(s, path, isList ? v.split("\n") : v), false)}
-          onDone={() => change((s) => anchorFromTitle(s, path), false)}
+          onNewStep={newStep}
+          onChange={(v) => type(path.join("."), (s) => setAt(s, path, isList ? v.split("\n") : v), value, v)}
+          onDone={() => adjust((s) => anchorFromTitle(s, path))}
           autoStart={path.join(".") === autoEdit}
           onAutoStarted={() => setAutoEdit(null)}
           onSlash={isParagraphText(path) ? (choice, before) => slashAdd(path[1] as number, path[3] as number, choice, before) : undefined}
@@ -1018,8 +1134,10 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         display={display}
         studyId={study.id}
         value={getAt(study, path) as MediaValue | undefined}
-        onChange={(next) => {
-          if (kind === "image") change((s) => setAt(s, path, next ?? { src: "", alt: "", width: 0, height: 0 }))
+        onChange={(next, typingIn) => {
+          // Typing the description or label is grouped like any typing; picking a file is a step
+          if (typingIn !== undefined) type(`${path.join(".")}.${typingIn}`, (s) => setAt(s, path, next))
+          else if (kind === "image") change((s) => setAt(s, path, next ?? { src: "", alt: "", width: 0, height: 0 }))
           else if (kind === "video") change((s) => setAt(s, path, next ?? { src: "", label: "" }))
           else if (kind === "icon") setIcon(path.slice(0, -1), next as Img | undefined)
           else change((s) => ({ ...s, hero: next as CaseStudy["hero"] }))
@@ -1101,7 +1219,14 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         <Plus className="h-3.5 w-3.5" />Add section
       </button>
     ),
-    details: () => <DetailsEditor details={study.details ?? []} onStart={remember} onChange={(details, undoable) => change((s) => ({ ...s, details }), undoable)} />,
+    details: () => (
+      <DetailsEditor
+        details={study.details ?? []}
+        onNewStep={newStep}
+        onChange={(details) => change((s) => ({ ...s, details }))}
+        onType={(key, details, before, after) => type(`details.${key}`, (s) => ({ ...s, details }), before, after)}
+      />
+    ),
   }
 
   // ── Save draft and Push to git ──
@@ -1151,7 +1276,8 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         <span className="max-w-[24rem] truncate px-2 text-xs" style={{ color: "var(--text-3)" }} title={handBuilt ? `The live page is still the hand-built app/${study.id}/page.tsx` : undefined}>
           {status}{handBuilt ? " · live page still hand-built" : ""}
         </span>
-        <button className={chip} onClick={undo} disabled={!history.current.length} title="Undo (⌘Z)" data-undo={undoCount}>Undo</button>
+        <button className={chip} onClick={undo} disabled={!past.current.length} title="Undo (⌘Z)">Undo</button>
+        <button className={chip} onClick={redo} disabled={!future.current.length} title="Redo (⇧⌘Z or Ctrl+Y)">Redo</button>
         <button className={chip} onClick={() => setPanel(panel === "settings" ? null : "settings")}>Settings</button>
         <button className={chip} onClick={() => setPanel(panel === "markdown" ? null : "markdown")}>Markdown</button>
         {/* The draft as visitors will see it, in a new tab (waits for the autosave first) */}
@@ -1169,7 +1295,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
         </button>
       </div>
 
-      {panel === "settings" && <SettingsSheet study={study} onClose={() => setPanel(null)} onChange={(next) => change(() => next, false)} onStart={remember} />}
+      {panel === "settings" && <SettingsSheet study={study} onClose={() => setPanel(null)} onChange={(next) => type("settings", () => next)} onNewStep={newStep} />}
       {panel === "markdown" && (
         <Sheet title={`content/case-studies/${study.id}.md`} onClose={() => setPanel(null)}>
           <pre className="whitespace-pre-wrap text-xs leading-relaxed" style={{ color: "var(--text-2)", fontFamily: "ui-monospace, monospace" }}>{markdown}</pre>
@@ -1259,8 +1385,14 @@ function BlockOptions({ block, onChange }: { block: Block; onChange: (b: Block) 
 
 // ── Details: labels and lines, edited where they show ────────────────────────
 
-function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onStart: () => void; onChange: (d: Detail[], undoable: boolean) => void }) {
-  const set = (i: number, next: Partial<Detail>) => onChange(details.map((d, j) => (j === i ? { ...d, ...next } : d)), false)
+function DetailsEditor({ details, onNewStep, onChange, onType }: {
+  details: Detail[]
+  onNewStep: () => void
+  onChange: (d: Detail[]) => void // a step of its own: moving, deleting or adding a detail
+  onType: (key: string, d: Detail[], before: string, after: string) => void // typing in a label or the lines
+}) {
+  const type = (i: number, field: "label" | "lines", next: Partial<Detail>, before: string, after: string) =>
+    onType(`${i}.${field}`, details.map((d, j) => (j === i ? { ...d, ...next } : d)), before, after)
   return (
     <div className="mb-12 rounded-lg border border-dashed p-4" style={{ borderColor: "var(--border-2)" }}>
       <p className="mb-3 text-xs" style={{ color: "var(--text-3)" }}>
@@ -1269,30 +1401,30 @@ function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onSt
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {details.map((d, i) => (
           <div key={i} className="group/detail relative">
-            <input className="section-label mb-1 w-full bg-transparent focus:outline-none" value={d.label} onFocus={onStart} onChange={(e) => set(i, { label: e.target.value })} placeholder="Label" />
-            <DetailLines lines={d.lines} onStart={onStart} onChange={(lines) => set(i, { lines })} />
+            <input className="section-label mb-1 w-full bg-transparent focus:outline-none" value={d.label} onFocus={onNewStep} onChange={(e) => type(i, "label", { label: e.target.value }, d.label, e.target.value)} placeholder="Label" />
+            <DetailLines lines={d.lines} onNewStep={onNewStep} onChange={(lines) => type(i, "lines", { lines }, d.lines.join("\n"), lines.join("\n"))} />
             <div className={`absolute right-0 top-0 flex ${showOnDetailHover}`}>
-              <button className={iconButton} disabled={i === 0} onClick={() => onChange(reorder(details, i, i - 1), true)} aria-label="Move up"><ArrowUp className="h-3 w-3" /></button>
-              <button className={iconButton} disabled={i === details.length - 1} onClick={() => onChange(reorder(details, i, i + 2), true)} aria-label="Move down"><ArrowDown className="h-3 w-3" /></button>
-              <button className={iconButton} onClick={() => onChange(details.filter((_, j) => j !== i), true)} aria-label="Delete"><Trash2 className="h-3 w-3" /></button>
+              <button className={iconButton} disabled={i === 0} onClick={() => onChange(reorder(details, i, i - 1))} aria-label="Move up"><ArrowUp className="h-3 w-3" /></button>
+              <button className={iconButton} disabled={i === details.length - 1} onClick={() => onChange(reorder(details, i, i + 2))} aria-label="Move down"><ArrowDown className="h-3 w-3" /></button>
+              <button className={iconButton} onClick={() => onChange(details.filter((_, j) => j !== i))} aria-label="Delete"><Trash2 className="h-3 w-3" /></button>
             </div>
           </div>
         ))}
       </div>
-      <button className={`${chip} mt-3`} onClick={() => onChange([...details, { label: "", lines: [""] }], true)}><Plus className="h-3.5 w-3.5" />Add a detail</button>
+      <button className={`${chip} mt-3`} onClick={() => onChange([...details, { label: "", lines: [""] }])}><Plus className="h-3.5 w-3.5" />Add a detail</button>
     </div>
   )
 }
 
 /** One detail's lines, one per row, with the formatting shortcuts (they're drawn formatted on the page) */
-function DetailLines({ lines, onStart, onChange }: { lines: string[]; onStart: () => void; onChange: (lines: string[]) => void }) {
+function DetailLines({ lines, onNewStep, onChange }: { lines: string[]; onNewStep: () => void; onChange: (lines: string[]) => void }) {
   const formatting = formattingHandlers((text) => onChange(text.split("\n")))
   return (
     <textarea
       className={`${field} resize-none`}
       rows={Math.max(1, lines.length)}
       value={lines.join("\n")}
-      onFocus={onStart}
+      onFocus={onNewStep}
       onChange={(e) => onChange(e.target.value.split("\n"))}
       onKeyDown={formatting.onKeyDown}
       onPaste={formatting.onPaste}
@@ -1314,13 +1446,14 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-function SettingsSheet({ study, onChange, onStart, onClose }: { study: CaseStudy; onChange: (s: CaseStudy) => void; onStart: () => void; onClose: () => void }) {
+function SettingsSheet({ study, onChange, onNewStep, onClose }: { study: CaseStudy; onChange: (s: CaseStudy) => void; onNewStep: () => void; onClose: () => void }) {
   const links = study.titleLinks ?? []
   const setLinks = (next: typeof links) => onChange({ ...study, titleLinks: next })
   const label = (text: string) => <span className="mb-1 block text-xs" style={{ color: "var(--text-3)" }}>{text}</span>
   return (
     <Sheet title="Page settings" onClose={onClose}>
-      <div className="space-y-5 text-sm" onFocus={onStart}>
+      {/* Clicking into another field (focus moves inside, so it bubbles here) starts a new undo step */}
+      <div className="space-y-5 text-sm" onFocus={onNewStep}>
         <label className="block">
           {label("Browser tab title (leave empty to use the page's heading)")}
           <input className={field} value={study.pageTitle ?? ""} placeholder={study.title} onChange={(e) => onChange({ ...study, pageTitle: e.target.value || undefined })} />
