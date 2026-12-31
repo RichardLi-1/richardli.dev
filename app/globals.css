@@ -27,8 +27,12 @@
 }
 
 /* ── Text selection ─────────────────────────────────────────────── */
+/* A variable so .invert-on-light (further down) can work out its opposite from it */
+:root {
+  --selection-bg: #4ade80;
+}
 ::selection {
-  background-color: #4ade80;
+  background-color: var(--selection-bg);
   color: #000000;
 }
 
@@ -1330,6 +1334,15 @@ html:not([data-glass-ready]) :is(.desktop-bar, .mobile-bar) {
    logo that would vanish on a light background). Dark mode leaves it as-is. */
 .light .invert-on-light {
   filter: invert(1);
+}
+/* A filter changes everything drawn inside the element, and that includes the tint the
+   browser lays over a selected image. So the green selection came out purple on these
+   logos. Their selection colour is set to the opposite of the green instead (each channel
+   255 minus the original, which is what invert(1) does), and the filter flips it back to
+   the same green as everywhere else.
+   📖 Learn: CSS relative color syntax (rgb(from ...)), ::selection */
+.light .invert-on-light::selection {
+  background-color: rgb(from var(--selection-bg) calc(255 - r) calc(255 - g) calc(255 - b));
 }
 
 /* ── Windows XP desktop font ─────────────────────────────────────── */
