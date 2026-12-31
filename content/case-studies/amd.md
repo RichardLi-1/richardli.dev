@@ -16,7 +16,21 @@ mission: Standardize agent data retrieval with a fast, universal, self-evolving 
 
 When I joined, Substrate was a README: an idea for a shared data layer. Our team is building AI agents that run the software lifecycle, from choosing which tests to run to reporting on results. Every one of them needs the same company data. I owned Substrate's design, research and development, evaluations, adoption, and more.
 
-Context engineering is so much more than prompt engineering. The biggest engineering challenge in giving agents context in an internal AI platform is managing data created by an organization pre-AI, never designed to be joined, where every team has a slightly different idea of how data should be stored. Quality of data in → quality of data out. It's not from inference layer.
+### The problem
+
+Internal agents all draw on the same sources: the data warehouse, the code, and the requirements system. Each agent handles its own data access, so as the number of agents grows, similar queries get written and maintained in several places.
+
+Each source is built for its own job, and does it well. Agents bring new types of queries: queries that span several sources at once, and by default, each agent connects data from different sources for itself.
+
+### The hypothesis
+
+Instead of every agent querying every source, they all query through one layer: Substrate.
+
+## The question of scale {#the-question-of-sacle}
+
+Creating a universal data layer brings the question of precision vs. redundancy. We began by designing and testing around one client and its specific retrieval patterns. Do we continue to design and hand-craft Substrate around new clients as they onboard to Substrate, or do we design Substrate to be general, with as much redundancy as possible, so that no special changes or extra effort is required to onboard any new client?
+
+The answer came with inspiration from recursive self-improvement at Anthropic, as well as looking forward at how powerful frontier models will be 5 years from now. The thesis: **frontier models, in a few years, will become powerful enough to reliably organize and shape data at scale. If we design Substrate with an agent at the center to decide and shape Substrate's data structure *and* automatically build retrieval patterns for new clients, we would scale with both precision and redundancy.**
 
 ## Early results {#results}
 
@@ -30,9 +44,9 @@ Context engineering is so much more than prompt engineering. The biggest enginee
 
 **How do you evaluate how well Substrate is doing, and make sure it's improving itself?**
 
-The first type of evals I implemented were **conformance** evals.
+I first implemented **conformance** evals. These tested that the same question always gives the same output, unknown data is admitted unknown, output is given with the correct freshness timestamp, and more.
 
-How to properly evaluate non-deterministic infrastructure, and the best practices, was a relatively new area for me. How do you grade the effectiveness of a reasoning system? How do you grade how well Substrate reshapes itself? The vast majority of the weight of evals for this type of work should be this type, rather than conformance, for regression testing and to ensure recursive self-improvement.
+But beyond conformance, how do you grade the effectiveness of a reasoning system? How do you grade how well Substrate reshapes itself? How to properly evaluate non-deterministic infrastructure, and the best practices, was a relatively new area for me. The vast majority of the weight of evals for this type of work should be this type, rather than conformance, for regression testing and to allow for recursive(-ish) self-improvement.
 
 [This article from Anthropic, Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents), was very helpful.
 
@@ -44,9 +58,15 @@ I broke down every task Substrate must do and considered these 5 questions to cr
 4. **What's good enough?**
 5. **How do you keep the right answer hidden?**
 
-## A shared local inference server {#local-inference}
+### Things I would explore, if I had more time
 
-Near the end of my term I started a second project: a local inference server that a small team of engineers can share, so agents can run on open models on our own hardware instead of paid cloud tokens. It's just getting started. The first phase sets out to answer two questions:
+\- Designing a foundation model around data organization for the agent of Substrate, similar-ish to [Jellyfish: A Large Language Model for Data Preprocessing](https://arxiv.org/abs/2312.01678).
+
+It was awesome to pilot Substrate as an intern before it gets handed off to full-time staff.
+
+## Local inference server {#local-inference}
+
+Near the end of my term I started a third project: a local inference server for coding agents, so our organization can run open models on our own hardware without spending cloud token budgets. It's just getting started. The first phase set out to answer two questions:
 
 1. **For the admin:** is it easy to set up and keep running for a small team?
 2. **For the user:** is a local model's output good enough, in quality and speed, for real workflows?
@@ -79,7 +99,7 @@ Near the end of my term I started a second project: a local inference server tha
 
 **ROCm-specific tuning:** The flash-attention backend (Triton vs. Composable Kernel), RCCL settings for multi-GPU communication, and GPU topology, since how the GPUs are actually connected explains a lot of how well tensor parallelism scales.
 
-**Quantization:** Post-training quantization (AWQ, GPTQ, FP8) trades a small amount of output quality for a smaller memory footprint, which usually buys more concurrent requests. I decided to run the quantization and calibration ourselves rather than pull an already-quantized checkpoint, so the tradeoff is measured rather than assumed.
+**Quantization:** Post-training quantization (AWQ, GPTQ, FP8) trades a small amount of output quality for a smaller memory footprint, which usually buys more concurrent requests. I decided to run the quantization and calibration myself rather than pull an already-quantized checkpoint, so the tradeoff is measured.
 
 **Speculative decoding:** N-gram-based speculation, built into vLLM, guesses likely next tokens from patterns already in the prompt, which tends to work well on code. Unlike quantization, it's lossless: the main model verifies every guess, so the output matches normal decoding, just faster when the guesses are right. I considered draft-model and Medusa-style speculation and set them aside: more setup and compatibility risk than the time available justified.
 
@@ -91,7 +111,7 @@ Evaluate first. The goal is to learn where local models fit, for example routing
 
 ## Learning the display stack {#display}
 
-Alongside my own projects, I shadowed engineers working on the Display Abstraction Layer, the layer that lets display code work the same way across different hardware. I followed an integration from the design discussions through to the code, to learn how a change moves through a large, long-lived driver codebase.
+Alongside my own projects, I shadowed engineers working on the Display Abstraction Layer, the layer that lets display code work the same way across different hardware. I followed a the integration of a new upscaling feature (still under NDA), to learn how a change moves through a large, long-lived driver codebase.
 
 I'd like to write about this properly once there's something I can share publicly. Until then, if you want to talk about context layers, graph indexing, or running local inference on-prem, please [reach out](mailto:r575li@uwaterloo.ca?subject=AMD%20Case%20Study&body=Hi%20Richard%2C%0A%0AI%27d%20like%20to%20hear%20more%20about%20your%20work%20at%20AMD.%0A%0A).
 
@@ -99,7 +119,7 @@ I'd like to write about this properly once there's something I can share publicl
 
 ### Take Our Kids to Work Day
 
-I was invited along with my co-intern to introduce and speak to 100 grade 9 students at AMD's Take Our Kids to Work Day. We gave two quick talks on AMD and our experiences.
+I was invited along with my co-intern to introduce and speak to 100 grade 9 students at AMD's Take Our Kids to Work Day. We gave two talks on AMD and our experiences.
 
 ![Richard speaking into a microphone to a row of seated grade 9 students at AMD, with another intern beside him and a Radeon wall behind them](/images/projects/amd/take-our-kids-to-work-day.webp)
 
@@ -126,3 +146,5 @@ AMD was one of the best organization communities I've been a part of, and I'll n
 ::custom amd-takeaway-pms
 
 ::custom amd-takeaway-falling-words
+
+Despite the large size of AMD, there was a lot of room for interns to make impact, which I really enjoyed.
