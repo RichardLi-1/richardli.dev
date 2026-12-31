@@ -24,7 +24,7 @@ import { CaseStudyView, type EditHooks, type Path } from "@/components/case-stud
 import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
 import { emptyBlock, isVideoFile, newId, slugify, type Block, type BlockType, type CaseStudy, type Detail, type Img, type Section, type Video } from "@/lib/case-study"
 import { toMarkdown } from "@/lib/case-study-markdown"
-import { changedPart, pasteLink, toggleFormat, toggleLink, type Format, type FormatResult } from "@/lib/markdown-format"
+import { changedPart, pasteLink, shownPositionToSource, toggleFormat, toggleLink, type Format, type FormatResult } from "@/lib/markdown-format"
 
 // ── Small shared pieces ──────────────────────────────────────────────────────
 
@@ -227,13 +227,102 @@ function FormattingHint() {
   )
 }
 
+// ── Where a click lands in the written text ──────────────────────────────────
+// Clicking shown text opens a box with the text as written (with its ** and [links](…)). These
+// find the spot you clicked, or the words you dragged over, in that written text, so the box
+// opens with the cursor or the selection right there.
+
+/** The browser's text position under a point on screen: a node, and how far into it. */
+function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+  // caretPositionFromPoint is the standard one (Firefox, Chrome); Safari only has caretRangeFromPoint
+  // 📖 Learn: document.caretPositionFromPoint, document.caretRangeFromPoint
+  const doc = document as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }
+  if (typeof doc.caretPositionFromPoint === "function") {
+    const at = doc.caretPositionFromPoint(x, y)
+    return at ? { node: at.offsetNode, offset: at.offset } : null
+  }
+  const range = doc.caretRangeFromPoint?.(x, y)
+  return range ? { node: range.startContainer, offset: range.startOffset } : null
+}
+
+/** How many characters of `root`'s shown text come before a position in it. 📖 Learn: Range.toString */
+function shownBefore(root: Node, node: Node, offset: number): number {
+  const range = document.createRange()
+  range.setStart(root, 0)
+  range.setEnd(node, offset)
+  return range.toString().length
+}
+
+/**
+ * Where a click (at x, y) or a drag over `display` (the shown text) lands in `value` (the text
+ * as written): [start, end], the same for a click. `formatted`: the shown text hides markers
+ * (see shownPositionToSource). `lines`: a list, each <li> one line of `value`. Null if it can't
+ * tell (then the box opens with the cursor at the end).
+ */
+function clickedPlace(display: HTMLElement, value: string, x: number, y: number, formatted: boolean, lines: boolean): [number, number] | null {
+  // A drag leaves a selection behind; a click doesn't (or leaves an empty one)
+  const selection = window.getSelection()
+  let ends: { node: Node; offset: number; side: "start" | "end" }[]
+  if (selection && !selection.isCollapsed && selection.rangeCount && display.contains(selection.anchorNode) && display.contains(selection.focusNode)) {
+    const range = selection.getRangeAt(0)
+    ends = [
+      { node: range.startContainer, offset: range.startOffset, side: "start" },
+      { node: range.endContainer, offset: range.endOffset, side: "end" },
+    ]
+  } else {
+    const caret = caretAt(x, y)
+    if (!caret || !display.contains(caret.node)) return null
+    ends = [{ ...caret, side: "end" }, { ...caret, side: "end" }] // a cursor sits with the character before it
+  }
+  const toWritten = (text: string, shown: number, side: "start" | "end") =>
+    formatted ? shownPositionToSource(text, shown, side) : Math.min(shown, text.length)
+  const place = (end: (typeof ends)[number]): number | null => {
+    if (!lines) return toWritten(value, shownBefore(display, end.node, end.offset), end.side)
+    // A list: which item, then where in that item's line
+    const element = end.node instanceof Element ? end.node : end.node.parentElement
+    const item = element?.closest("li")
+    const items = Array.from(display.querySelectorAll("li"))
+    const lineList = value.split("\n")
+    const k = item ? items.indexOf(item) : -1
+    if (k < 0 || k >= lineList.length) return null
+    const lineStart = lineList.slice(0, k).reduce((sum, line) => sum + line.length + 1, 0) // + 1 for each "\n"
+    return lineStart + toWritten(lineList[k], shownBefore(item!, end.node, end.offset), end.side)
+  }
+  const start = place(ends[0])
+  const end = place(ends[1])
+  return start === null || end === null ? null : [start, Math.max(start, end)]
+}
+
+/**
+ * A paragraph's text split at its blank lines: the parts, and which part the cursor (at `cursor`
+ * in the whole text) is in and how far into it. Spaces at the end of each part are dropped.
+ */
+function splitAtBlankLines(text: string, cursor: number): { parts: string[]; cursorPart: number; cursorAt: number } {
+  const parts: string[] = []
+  const starts: number[] = []
+  let from = 0
+  // A blank line: a line break, maybe spaces, another line break, then any more blank lines
+  for (const m of text.matchAll(/\n[^\S\n]*\n\s*/g)) {
+    parts.push(text.slice(from, m.index).replace(/\s+$/, ""))
+    starts.push(from)
+    from = (m.index ?? 0) + m[0].length
+  }
+  parts.push(text.slice(from).replace(/\s+$/, ""))
+  starts.push(from)
+  // The cursor is in the last part that starts at or before it (inside a blank line counts as the next part's start)
+  let cursorPart = 0
+  for (let i = 0; i < starts.length; i++) if (starts[i] <= cursor || (i > 0 && cursor > starts[i - 1] + parts[i - 1].length)) cursorPart = i
+  const cursorAt = Math.min(Math.max(0, cursor - starts[cursorPart]), parts[cursorPart].length)
+  return { parts, cursorPart, cursorAt }
+}
+
 // ── Editable text ────────────────────────────────────────────────────────────
 
 /**
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, formatted, onNewStep, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, formatted, onNewStep, onChange, onDone, autoStart, autoStartAt, onAutoStarted, onSlash, onSplit }: {
   value: string
   display: ReactNode
   placeholder: string
@@ -245,16 +334,23 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
   onChange: (value: string) => void
   onDone?: () => void // editing finished (clicked away, Enter or Escape)
   autoStart?: boolean // open for typing straight away, with the text selected (a new section's title)
+  autoStartAt?: number // ...or with the cursor here instead (the paragraph after a split)
   onAutoStarted?: () => void
   onSlash?: (choice: AddChoice, before: string) => void // paragraphs only: "/" opens the add menu
+  // Paragraphs only: a blank line (Enter twice) splits the text into paragraphs. `cursorPart`
+  // and `cursorAt`: which part the cursor ended up in, and where in it.
+  onSplit?: (parts: string[], cursorPart: number, cursorAt: number) => void
 }) {
   const [editing, setEditing] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
-  const selectAll = useRef(false) // select the text once the box appears, so typing replaces it
+  const displayRef = useRef<HTMLElement>(null)
+  // Where the cursor goes when the box appears: everything selected (so typing replaces it), the
+  // end, or a spot in the text (where it was clicked, or [start, end] for words dragged over)
+  const place = useRef<"all" | "end" | [number, number] | null>(null)
 
   useEffect(() => {
     if (!autoStart) return
-    selectAll.current = true
+    place.current = autoStartAt === undefined ? "all" : [autoStartAt, autoStartAt]
     setEditing(true)
     onAutoStarted?.()
   }, [autoStart]) // eslint-disable-line react-hooks/exhaustive-deps -- only when it's asked for
@@ -265,14 +361,22 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
     if (!el) return
     el.style.height = "auto"
     el.style.height = `${el.scrollHeight}px`
-    if (selectAll.current) {
-      selectAll.current = false
+    const where = place.current
+    if (!where) return
+    place.current = null
+    if (where === "all") {
       el.select()
       el.scrollIntoView({ block: "center", behavior: "smooth" }) // a new section may be far down the page
+    } else if (where === "end") {
+      el.setSelectionRange(el.value.length, el.value.length)
+    } else {
+      el.setSelectionRange(where[0], where[1])
+      if (autoStart) el.scrollIntoView({ block: "nearest" }) // a paragraph split off below may be off screen
     }
-  }, [editing, value])
+  }, [editing, value]) // eslint-disable-line react-hooks/exhaustive-deps -- autoStart is only read
 
-  const start = () => {
+  const start = (where: [number, number] | null) => {
+    place.current = where ?? "end"
     onNewStep()
     setEditing(true)
   }
@@ -329,6 +433,14 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
         placeholder={onSlash ? `${placeholder}, or type / to add a block` : placeholder}
         onChange={(e) => {
           const next = multiline ? e.target.value : e.target.value.replace(/\n/g, " ")
+          // Paragraphs: a blank line (Enter pressed twice, or pasted text with blank lines) ends
+          // the paragraph, as it does in the Markdown file, so split it into paragraphs there
+          if (onSplit && /\n[^\S\n]*\n/.test(next)) {
+            const { parts, cursorPart, cursorAt } = splitAtBlankLines(next, e.target.selectionStart)
+            sent.current = parts[0]
+            onSplit(parts, cursorPart, cursorAt)
+            return
+          }
           sent.current = next
           onChange(next)
           checkSlash(e.target)
@@ -405,6 +517,7 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
   const Tag = block ? "div" : "span"
   return (
     <Tag
+      ref={displayRef as React.Ref<HTMLDivElement & HTMLSpanElement>}
       role="button"
       tabIndex={0}
       title="Click to edit"
@@ -412,16 +525,19 @@ function EditableText({ value, display, placeholder, multiline, block, mono, for
       // with role="button", sized to the line under it: over a paragraph that was a one-line
       // bar. This is text you click into, so it gets the text I-beam instead, as in a text box.
       data-cursor="text"
-      // Capture phase: a link inside the text should open the editor, not leave the page
+      // Capture phase: a link inside the text should open the editor, not leave the page.
+      // The box opens with the cursor where you clicked, or the words you dragged over selected
+      // (a list's lines are its <li>s; code and plain text are shown exactly as written).
       onClickCapture={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        start()
+        const shown = displayRef.current
+        start(value && shown ? clickedPlace(shown, value, e.clientX, e.clientY, !!formatted, !!block && !mono) : null)
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault()
-          start()
+          start(null) // from the keyboard: the cursor goes at the end
         }
       }}
       // multiline (paragraphs, quotes, the mission): a block, so the dashed hover outline is one
@@ -735,6 +851,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   const dropRef = useRef<DropSpot | null>(null)
   const fileClaimed = useRef(false) // a drop spot took the files being dragged right now (see the window listeners)
   const [autoEdit, setAutoEdit] = useState<string | null>(null) // a text to open ready to type, e.g. "sections.3.title"
+  const [autoCursor, setAutoCursor] = useState<number | null>(null) // where to put the cursor in it (null: select all of it)
   const [uploading, setUploading] = useState("") // "Uploading photo.jpg…" while dropped files upload
   // Undo and redo: copies of the whole case study. Each change makes a new object and leaves the
   // old one untouched, so keeping the old ones is all undo needs (see the note at the top).
@@ -874,6 +991,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
     }
     setSections(() => next)
     setAutoEdit(`sections.${index}.title`)
+    setAutoCursor(null) // a new title opens with its text selected
   }
 
   /** Adds what the add menu picked, at a spot in a section. */
@@ -888,7 +1006,22 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
   /** A new text-like block opens ready to type (and to type "/" in); images and videos don't. */
   const openForTyping = (section: number, index: number, block: Block) => {
     const field = block.type === "list" ? "items" : block.type === "code" ? "code" : ["paragraph", "subheading", "quote", "note"].includes(block.type) ? "text" : null
-    if (field) setAutoEdit(`sections.${section}.blocks.${index}.${field}`)
+    if (field) {
+      setAutoEdit(`sections.${section}.blocks.${index}.${field}`)
+      setAutoCursor(null) // a new block opens with its (empty) text selected
+    }
+  }
+
+  /**
+   * A blank line typed (or pasted) into a paragraph: the paragraph becomes one paragraph per part,
+   * in one change (so one Undo joins them again), and the part the cursor is in opens with the
+   * cursor at the same spot. The first part keeps the paragraph's own block (and its icon, if any).
+   */
+  const splitParagraph = (section: number, index: number, parts: string[], cursorPart: number, cursorAt: number) => {
+    const following = parts.slice(1).map((text) => ({ ...emptyBlock("paragraph"), text }) as Block)
+    setBlocks(section, (all) => all.flatMap((b, i) => (i === index ? [{ ...b, text: parts[0] } as Block, ...following] : [b])))
+    setAutoEdit(`sections.${section}.blocks.${index + cursorPart}.text`)
+    setAutoCursor(cursorAt)
   }
 
   /** True for a paragraph block's text: the one place typing "/" opens the add menu (in code, a "/" is just a slash). */
@@ -1123,8 +1256,13 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           onChange={(v) => type(path.join("."), (s) => setAt(s, path, isList ? v.split("\n") : v), value, v)}
           onDone={() => adjust((s) => anchorFromTitle(s, path))}
           autoStart={path.join(".") === autoEdit}
-          onAutoStarted={() => setAutoEdit(null)}
+          autoStartAt={path.join(".") === autoEdit ? (autoCursor ?? undefined) : undefined}
+          onAutoStarted={() => {
+            setAutoEdit(null)
+            setAutoCursor(null)
+          }}
           onSlash={isParagraphText(path) ? (choice, before) => slashAdd(path[1] as number, path[3] as number, choice, before) : undefined}
+          onSplit={isParagraphText(path) ? (parts, cursorPart, cursorAt) => splitParagraph(path[1] as number, path[3] as number, parts, cursorPart, cursorAt) : undefined}
         />
       )
     },
