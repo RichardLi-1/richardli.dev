@@ -305,6 +305,7 @@ export default function PersonalWebsite() {
                         source,
                         backdrop: mainRef.current,
                         push: href => router.push(href),
+                        replace: href => router.replace(href),
                         prefetch: href => router.prefetch(href),
                         // Lets the card fly straight to the project page's banner
                         bannerHint: (project as { banner?: BannerHint }).banner,
