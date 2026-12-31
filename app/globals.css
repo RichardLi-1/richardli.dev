@@ -677,8 +677,8 @@ html.dark {
   --hdr-lens-dark: 0.2; /* dark mode's pressed nav magnifier, multiplied in: about 1.2x (0.4 was too bright) */
   --hdr-hover-glow: 0.1; /* the pointer's hover highlight (light mode), multiplied in: the page under it ends up just past white */
   --hdr-cursor: 0.2; /* light mode's pointer (dot or glass bead) as light: about 1.4x white. History: 0.3 too bright, 0.22 a bit bright, 0.1 (matching a hovered button) not bright enough, especially on the see-through glass bead */
-  --hdr-beam: 0.5; /* light mode's I-beam (the pointer over text) as light, in place of its dark grey */
-  --hdr-beam-dark: 0.4; /* dark mode's I-beam: light laid over its light grey */
+  --hdr-beam: 0.5; /* light mode's I-beam (the pointer over text) as light, in place of its dark grey: about 2.4x white. More than the dot's 0.2 because it's only 3px wide; a button's lit rim, also a thin line of light, is 0.36 on hover and 0.6 pressed */
+  --hdr-beam-dark: 0.4; /* dark mode's I-beam: light laid over its light grey, about 1.5x white (the header's name glows about 1.4x on hover) */
   /* How the pointer's light swells on a press and settles after it: quick up, slower down */
   --cursor-light-press: 220ms cubic-bezier(0.22, 1, 0.36, 1);
   --cursor-light-release: 420ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -795,14 +795,16 @@ html.dark {
 
   /* ── The I-beam (the pointer over text) ──
      Over text the pointer squashes into a thin I-beam (mode "text" in ipad-cursor.tsx).
-     Light mode: a beam of light, painted exactly like the dot above (the bright image, its
-     strength a mask), so the pointer stays light as it reaches text instead of turning dark
-     grey, and --cursor-light glides from the dot's strength to the beam's (it's registered with
-     @property, so the change animates). Only the strength differs: a beam is 3px wide, so it
-     needs more light than the 20px dot to read (--hdr-beam).
+     Light mode: a beam of light in place of the dark grey one, painted exactly like the dot
+     above (the bright image, its strength a mask). So the pointer stays light as it reaches
+     text instead of turning dark grey, and --cursor-light glides from the dot's strength to the
+     beam's (it's registered with @property, so the change animates). Only the strength
+     differs: the beam is 3px wide, so it gets more light than the 20px dot (--hdr-beam).
+     The trade: it stands out from the cream page less than the dark beam did (measured in
+     Chrome: about 2.7 to 1 against the page, where the dark beam is about 7.5 to 1). Laying
+     light over the dark beam instead would only turn it a paler grey, closer to the page.
      Not in Safari: as plain white on the cream page, the beam would be close to invisible.
-     Not in the site's own high contrast mode (.hc): there the dark beam, which stands out more
-     against the cream page, stays.
+     Not in the site's own high contrast mode (.hc), which keeps the dark beam for its contrast.
      Pressing doesn't change the beam, the same as on ordinary screens (there the text rule
      overrides the pressed colour), so drag-selecting keeps one steady beam. */
   html[data-hdr="on"]:not([data-hdr-browser="safari"]):not(.dark):not(.hc) .ipad-cursor[data-mode="text"] {
@@ -820,9 +822,9 @@ html.dark {
        a pseudo-element that is created already lit can't be faded.
      - Not over bright things (data-bright): there the beam turns dark grey so it can be seen
        (checkContrast in ipad-cursor.tsx), and light laid on dark grey would only turn it pale.
-     - Safari too: even drawn as plain white, the layer leaves the beam a light grey, about as
-       bright as now (and pointer pieces were only kept out of Safari where plain white would
-       hide them).
+     - Safari too: even if it draws the light as plain white, the beam stays a light grey, a
+       little lighter than now (measured in WebKit: 202 instead of 167, out of 255). The
+       pointer's other HDR pieces are kept out of Safari because plain white would hide them.
      📖 Learn: ::after pseudo-elements, why transitions need a "before" state */
   html[data-hdr="on"].dark .ipad-cursor::after {
     content: "";
