@@ -12,7 +12,8 @@
  *      homepage zooms in slightly behind it and a dim layer covers it.
  *   3. Phase 1: the icon flies toward where the banner will *probably* be on
  *      the project page. That page doesn't exist yet, so we predict.
- *   4. Once the dim fully covers the old page, we navigate (router.push).
+ *   4. Once the dim fully covers the old page, we navigate (router.replace, into the extra
+ *      history entry made at the tap: see holdHomepagePicture).
  *   5. Phase 2: the new page mounts. We measure its real banner
  *      ([data-launch-target]) and redirect the icon there, starting from its
  *      current position *and velocity* so the motion has no kink. Meanwhile
@@ -410,6 +411,7 @@ interface Launch extends Flight {
   startPath: string
   navigate: () => void
   navigated: boolean
+  entry: number | null // the extra homepage history entry made at the tap (holdHomepagePicture), or null
   degraded: boolean // jank bail-out happened: skip the fancy landing
   revealing: boolean
   timers: number[]
@@ -445,6 +447,36 @@ export function instantBlockSelector(): string | null {
   return null
 }
 
+// ── Back-swipe picture ───────────────────────────────────────────────────────
+// Safari (and Chrome on Android) show a picture of the previous page while you swipe back. The
+// browser takes that picture at the moment the address changes, and the launch only changes the
+// address once the dim has covered the homepage (COVER_AT), so the picture was the launch
+// screen with the flying card on it, not the homepage, and swiping back looked sloppy.
+// 📖 Learn: history.pushState / replaceState, the back-forward list
+
+/** The key in a history entry's state that marks the extra homepage entry made at a tap */
+const LAUNCH_ENTRY = "appLaunchEntry"
+let nextEntry = 1
+
+/**
+ * In the tap's own frame, before anything has moved, adds a history entry for the homepage
+ * itself (same address). The browser takes its picture of the homepage now, while it still looks
+ * like the homepage. The project page later *replaces* this entry (launch.navigate), so Back is
+ * still one step to the homepage. Returns the entry's number, or null if the browser refused.
+ */
+function holdHomepagePicture(): number | null {
+  const entry = nextEntry++
+  try {
+    // Next's own state (its __NA marker and page tree) is copied in, so Next's router treats the
+    // entry as one of its own and leaves it alone
+    window.history.pushState({ ...window.history.state, [LAUNCH_ENTRY]: entry }, "", window.location.href)
+    return entry
+  } catch {
+    // Safari refuses after ~100 history changes in 10 seconds (SecurityError): then just push
+    return null
+  }
+}
+
 interface LaunchOptions {
   href: string
   /** The card's visual box (image area) that becomes the icon */
@@ -452,6 +484,8 @@ interface LaunchOptions {
   /** Element that zooms in behind the opening card (e.g. the homepage <main>) */
   backdrop?: HTMLElement | null
   push: (href: string) => void
+  /** Like push, but replacing the current history entry (router.replace) */
+  replace: (href: string) => void
   prefetch?: (href: string) => void
   /** Where the destination page's banner sits, so the icon can fly straight there */
   bannerHint?: BannerHint
@@ -462,7 +496,7 @@ interface LaunchOptions {
  * Returns false when it decided not to animate: the caller should then let
  * the link navigate normally.
  */
-export function launchApp({ href, source, backdrop = null, push, prefetch, bannerHint }: LaunchOptions): boolean {
+export function launchApp({ href, source, backdrop = null, push, replace, prefetch, bannerHint }: LaunchOptions): boolean {
   if (active) return true // a launch is already running: swallow the extra tap
   if (!shouldAnimate()) return false
 
@@ -581,6 +615,7 @@ export function launchApp({ href, source, backdrop = null, push, prefetch, banne
     savedBackdropOrigin: backdrop?.style.transformOrigin ?? "",
     startPath: window.location.pathname,
     navigated: false,
+    entry: holdHomepagePicture(),
     degraded: false,
     revealing: false,
     timers: [],
@@ -588,7 +623,14 @@ export function launchApp({ href, source, backdrop = null, push, prefetch, banne
     navigate: () => {
       if (launch.navigated) return
       launch.navigated = true
-      push(href)
+      if (launch.entry !== null) {
+        // Back was pressed before the page changed, so we're on the homepage's own entry again:
+        // stay on the homepage (and don't replace that entry with the project)
+        if (window.history.state?.[LAUNCH_ENTRY] !== launch.entry) return cleanup(launch)
+        replace(href) // into the extra entry, so Back is one step to the homepage
+      } else {
+        push(href)
+      }
       // A slow page shouldn't trap the user behind the launch screen
       launch.timers.push(window.setTimeout(() => reveal(launch), PAGE_TIMEOUT_MS))
     },
@@ -1242,7 +1284,7 @@ function endClose(close: Close) {
  *   any plain click on a link to "/" (back arrow, wordmark, Home), and the
  *   browser's Back button on mouse/trackpad devices. On touch devices the
  *   swipe-back gesture already plays the browser's own transition, so ours
- *   would double up.
+ *   would double up; the same for a trackpad swipe in Safari (see onWheel).
  * 📖 Learn: useEffect vs useLayoutEffect, event capturing, popstate
  */
 export function AppLaunchRouteWatcher() {
@@ -1264,14 +1306,28 @@ export function AppLaunchRouteWatcher() {
     // popstate fires after the URL has changed but before React re-renders,
     // so the banner is still there to copy. renderedPath is the page we're leaving.
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)")
+    // Safari on a Mac: a two-finger swipe back slides in its own picture of the homepage, so ours
+    // would double up there too (as on touch screens). Safari doesn't say what caused a Back, but a
+    // swipe sends sideways scroll (wheel) events first: a sideways one in the last second before
+    // Back means it was a swipe. The Back button and ⌘[ still get the animation. Other browsers
+    // don't slide a picture in for a swipe, so they keep it.
+    // 📖 Learn: WheelEvent deltaX, the trackpad back gesture
+    const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent)
+    let lastSidewaysScroll = -Infinity
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) lastSidewaysScroll = performance.now()
+    }
     const onPopState = () => {
-      if (window.location.pathname === "/" && finePointer.matches) startClose(renderedPath)
+      const swipedBack = safari && performance.now() - lastSidewaysScroll < 1000
+      if (window.location.pathname === "/" && finePointer.matches && !swipedBack) startClose(renderedPath)
     }
     document.addEventListener("click", onClick, true)
     window.addEventListener("popstate", onPopState)
+    if (safari) window.addEventListener("wheel", onWheel, { passive: true })
     return () => {
       document.removeEventListener("click", onClick, true)
       window.removeEventListener("popstate", onPopState)
+      window.removeEventListener("wheel", onWheel)
     }
   }, [])
   return null
