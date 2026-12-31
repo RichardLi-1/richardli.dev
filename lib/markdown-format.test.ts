@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { changedPart, findRuns, pasteLink, toggleFormat, toggleLink, type Format, type FormatResult } from "./markdown-format"
+import { changedPart, findRuns, pasteLink, shownSelectionToSource, shownToSource, toggleFormat, toggleLink, type Format, type FormatResult } from "./markdown-format"
 
 // In these tests «…» marks the selected text and | marks the cursor (nothing selected), in the
 // text before a shortcut and in the expected result. « » and | don't occur in the examples.
@@ -180,5 +180,60 @@ describe("bold and italic over text that's partly formatted already", () => {
 
   it("leaves the rest of the line as it was written", () => {
     expect(format("**a** and «b» and **c**", "bold")).toBe("**a** and **«b»** and **c**")
+  })
+})
+
+describe("shownToSource", () => {
+  it("skips the markers the page hides", () => {
+    // "a **b** `c` [d](/e) \*" shows "a b c d *"
+    const text = "a **b** `c` [d](/e) \\*"
+    const map = shownToSource(text)
+    const shown = map.slice(0, -1).map((i) => text[i]).join("")
+    expect(shown).toBe("a b c d *")
+    expect(map.at(-1)).toBe(text.length)
+  })
+
+  it("reads bold italic and formatting inside a link", () => {
+    const text = "***x*** [**y**](/z)"
+    const shown = shownToSource(text).slice(0, -1).map((i) => text[i]).join("")
+    expect(shown).toBe("x y")
+  })
+})
+
+describe("shownSelectionToSource", () => {
+  const text = "The first type of evals I implemented were **conformance** evals."
+  const shownText = "The first type of evals I implemented were conformance evals."
+  const at = (word: string) => shownText.indexOf(word)
+
+  it("a click before the bold lands at the same place in the written text", () => {
+    const i = at("implemented") + 4
+    expect(shownSelectionToSource(text, i, i)).toEqual([i, i])
+  })
+
+  it("a click inside the bold word lands inside it, past the hidden **", () => {
+    const i = at("conformance") + 4
+    const [s] = shownSelectionToSource(text, i, i)
+    expect(text.slice(s, s + 7)).toBe("ormance")
+  })
+
+  it("a selected bold word selects just the word, not its markers", () => {
+    const [s, e] = shownSelectionToSource(text, at("conformance"), at("conformance") + "conformance".length)
+    expect(text.slice(s, e)).toBe("conformance")
+  })
+
+  it("a selection across the bold includes its markers in between", () => {
+    const [s, e] = shownSelectionToSource(text, at("were"), at("evals."))
+    expect(text.slice(s, e)).toBe("were **conformance** ")
+  })
+
+  it("a cursor just after the bold word stays inside it", () => {
+    const i = at("conformance") + "conformance".length
+    const [s] = shownSelectionToSource(text, i, i)
+    expect(text.slice(s, s + 2)).toBe("**")
+    expect(text.slice(s - 4, s)).toBe("ance")
+  })
+
+  it("clamps positions past the end", () => {
+    expect(shownSelectionToSource("ab", 5, 9)).toEqual([2, 2])
   })
 })

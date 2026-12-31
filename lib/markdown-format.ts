@@ -473,3 +473,60 @@ export function changedPart(before: string, after: string): { from: number; to: 
     fromEnd++
   return { from, to: before.length - fromEnd, insert: after.slice(from, after.length - fromEnd) }
 }
+
+/**
+ * For each character the page shows of this text (bold, italic and code markers hidden, a link
+ * shown as just its label, "\*" shown as "*"), where that character is in the text as written.
+ * One more entry at the end, for a cursor after the last character. The editor uses it to open
+ * a text box with the cursor, or the selection, exactly where you clicked or dragged on the
+ * shown text. Example: "a **b**" shows "a b", and the shown "b" (index 2) is written at index 4.
+ */
+export function shownToSource(text: string): number[] {
+  const map: number[] = []
+  // Reads text[from, to) the way the page does, adding each shown character's written position
+  const walk = (from: number, to: number) => {
+    const part = text.slice(from, to)
+    let last = 0
+    for (const m of part.matchAll(INLINE)) {
+      const at = m.index ?? 0
+      for (let i = last; i < at; i++) map.push(from + i) // plain text before this run
+      const start = from + at
+      const end = start + m[0].length
+      const [, boldItalic, bold, italic, code, label, , escaped] = m
+      if (boldItalic !== undefined) walk(start + 3, end - 3)
+      else if (bold !== undefined) walk(start + 2, end - 2)
+      else if (italic !== undefined) walk(start + 1, end - 1)
+      else if (code !== undefined) for (let i = start + 1; i < end - 1; i++) map.push(i) // code is shown exactly as written
+      else if (label !== undefined) walk(start + 1, start + 1 + label.length) // the address isn't shown
+      else if (escaped !== undefined) map.push(start + 1) // "\*" shows the "*"
+      last = at + m[0].length
+    }
+    for (let i = last; i < part.length; i++) map.push(from + i)
+  }
+  walk(0, text.length)
+  map.push(text.length)
+  return map
+}
+
+/**
+ * Where a position in the shown text is in the text as written. `side` matters next to hidden
+ * markers: "start" (where a selection starts) is at the next shown character, past any markers
+ * before it; "end" (where a selection ends, or a cursor) stays with the character before it, so
+ * a cursor just after a bold word sits inside the bold, before its closing "**", as if you'd just
+ * typed that word. Positions past the end of the shown text count as the end.
+ */
+export function shownPositionToSource(text: string, shown: number, side: "start" | "end"): number {
+  const map = shownToSource(text)
+  const i = Math.max(0, Math.min(shown, map.length - 1)) // map.length - 1 characters are shown
+  if (side === "start") return map[i]
+  return i === 0 ? map[0] : map[i - 1] + 1
+}
+
+/** A selection of the shown text (end just past its last character) in the text as written. A cursor (start === end) uses "end" for both. */
+export function shownSelectionToSource(text: string, start: number, end: number): [number, number] {
+  if (start >= end) {
+    const at = shownPositionToSource(text, start, "end")
+    return [at, at]
+  }
+  return [shownPositionToSource(text, start, "start"), shownPositionToSource(text, end, "end")]
+}
