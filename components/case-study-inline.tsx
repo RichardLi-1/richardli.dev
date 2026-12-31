@@ -1,15 +1,14 @@
 "use client"
-// Inline formatting inside case study text: **bold**, *italic*, `code` and [links](…).
+// Inline formatting inside case study text: **bold**, *italic*, ***both***, `code` and [links](…).
 // Its own file so it can be tested without the rest of the page (lib/case-study-inline.test.tsx).
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { TrackedExternalLink } from "@/components/tracked-external-link"
+// The pattern lives in lib/markdown-format.ts, next to the editor's formatting shortcuts, so
+// the page and the shortcuts always agree on what counts as bold, italic, code or a link.
+import { INLINE } from "@/lib/markdown-format"
 
 const isExternal = (href: string) => /^(https?:|mailto:)/.test(href)
-
-// **bold**, *italic*, `code`, [label](address), or a backslash-escaped character (\\*). Bold is
-// tried before italic, so "**" is never read as two italics. 📖 Learn: regex alternation, matchAll
-const INLINE = /\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\\([\\`*[\]()_#>!-])/g
 
 /**
  * Text with **bold**, *italic*, `code` and [links](…), the only formatting the case study
@@ -28,8 +27,10 @@ function readInline(text: string, projectId: string, linkClass: string): ReactNo
   for (const m of text.matchAll(INLINE)) {
     const at = m.index ?? 0
     if (at > last) out.push(text.slice(last, at))
-    const [, bold, italic, code, label, href, escaped] = m
-    if (bold !== undefined) {
+    const [, boldItalic, bold, italic, code, label, href, escaped] = m
+    if (boldItalic !== undefined) {
+      out.push(<strong key={at} style={{ color: "var(--text)" }}><em>{readInline(boldItalic, projectId, linkClass)}</em></strong>)
+    } else if (bold !== undefined) {
       out.push(<strong key={at} style={{ color: "var(--text)" }}>{readInline(bold, projectId, linkClass)}</strong>)
     } else if (italic !== undefined) {
       out.push(<em key={at}>{readInline(italic, projectId, linkClass)}</em>)

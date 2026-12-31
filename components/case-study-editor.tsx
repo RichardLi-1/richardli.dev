@@ -24,6 +24,7 @@ import { CaseStudyView, type EditHooks, type Path } from "@/components/case-stud
 import { CUSTOM_BLOCKS } from "@/components/case-study-custom-blocks"
 import { emptyBlock, isVideoFile, newId, slugify, type Block, type BlockType, type CaseStudy, type Detail, type Img, type Section, type Video } from "@/lib/case-study"
 import { toMarkdown } from "@/lib/case-study-markdown"
+import { changedPart, pasteLink, toggleFormat, toggleLink, type Format, type FormatResult } from "@/lib/markdown-format"
 
 // ── Small shared pieces ──────────────────────────────────────────────────────
 
@@ -138,19 +139,108 @@ async function api(body: unknown): Promise<Record<string, unknown> & { error?: s
   return response.ok ? data : { error: data.error ?? `Failed (${response.status})` }
 }
 
+// ── Formatting shortcuts ─────────────────────────────────────────────────────
+// ⌘B bold, ⌘I italic, ⌘E code, ⌘K link, and pasting an address over selected text, in the
+// text boxes whose text the page draws with formatting (paragraphs, lists, the quieter lines,
+// details). The text logic (which markers to add or take away) is in lib/markdown-format.ts.
+
+/** True on a Mac, where the shortcuts use ⌘. Elsewhere they use Ctrl. */
+const onMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+const SHORTCUT_KEYS: Record<string, Format | "link"> = { b: "bold", i: "italic", e: "code", k: "link" }
+
+/** The formatting a key press asks for, or null for any other key. */
+function shortcutFor(e: React.KeyboardEvent): Format | "link" | null {
+  // On a Mac only ⌘ counts: Ctrl+B, Ctrl+E and Ctrl+K already move the cursor back, to the end
+  // of the line, and delete to the end of it, in every Mac text box.
+  const modifier = onMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+  // isComposing: the key is part of typing an accented letter or Chinese/Japanese characters
+  // 📖 Learn: KeyboardEvent.isComposing (IME composition)
+  if (!modifier || e.shiftKey || e.altKey || e.nativeEvent.isComposing) return null
+  return SHORTCUT_KEYS[e.key.toLowerCase()] ?? null
+}
+
+/**
+ * Puts a formatting change into the text box the way typing would, so the box's own undo (⌘Z)
+ * can take it back. Setting the text from code (React state, or the box's .value) also works,
+ * but it wipes the box's undo history. Only the part that changed is replaced (changedPart).
+ * 📖 Learn: document.execCommand("insertText"), why setting a textarea's value clears its undo
+ */
+function applyToBox(box: HTMLTextAreaElement, result: FormatResult, setText: (text: string) => void) {
+  if (result.text !== box.value) {
+    const { from, to, insert } = changedPart(box.value, result.text)
+    box.setSelectionRange(from, to)
+    // execCommand is marked deprecated, but it's still the only way for code to edit a text box
+    // as typing does: it adds an undo step and fires the usual input event, which React passes
+    // on to the box's onChange like any keystroke.
+    const done = insert ? document.execCommand("insertText", false, insert) : document.execCommand("delete")
+    if (!done || box.value !== result.text) {
+      // The browser wouldn't: set the text directly instead (this one change can't be undone
+      // with ⌘Z then), and select once React has drawn the new text
+      setText(result.text)
+      requestAnimationFrame(() => box.setSelectionRange(result.start, result.end))
+      return
+    }
+  }
+  box.setSelectionRange(result.start, result.end)
+}
+
+/**
+ * onKeyDown and onPaste for a text box with formatting. `setText` is only used if the browser
+ * won't make the change itself (see applyToBox). onKeyDown returns true if it used the key.
+ */
+function formattingHandlers(setText: (text: string) => void) {
+  return {
+    onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
+      const shortcut = shortcutFor(e)
+      if (!shortcut) return false
+      // Claimed even when there's nothing to do (only spaces selected, bold inside code), so
+      // the browser's own ⌘B/⌘I/⌘E/⌘K (Firefox's bookmarks, Safari's "use selection for
+      // find") never go off while typing here
+      e.preventDefault()
+      const box = e.currentTarget
+      const { value, selectionStart: start, selectionEnd: end } = box
+      const result = shortcut === "link" ? toggleLink(value, start, end) : toggleFormat(value, start, end, shortcut)
+      if (result) applyToBox(box, result, setText)
+      return true
+    },
+    onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const box = e.currentTarget
+      const result = pasteLink(box.value, box.selectionStart, box.selectionEnd, e.clipboardData.getData("text/plain"))
+      if (!result) return // not an address over selected text: an ordinary paste
+      e.preventDefault()
+      applyToBox(box, result, setText)
+    },
+  }
+}
+
+/** The shortcuts, listed under a text box that has them while it's being edited */
+function FormattingHint() {
+  const key = onMac() ? "⌘" : "Ctrl+"
+  return (
+    <span
+      className="pointer-events-none absolute right-0 top-full z-[70] mt-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px]"
+      style={{ background: "var(--surface)", color: "var(--text-3)", fontFamily: "var(--font-ui)", letterSpacing: "normal", lineHeight: 1.4 }}
+    >
+      {key}B bold · {key}I italic · {key}E code · {key}K link
+    </span>
+  )
+}
+
 // ── Editable text ────────────────────────────────────────────────────────────
 
 /**
  * Shows the text as it looks on the page; click it to edit the text underneath (with its
  * **bold**, `code` and [links](…) written out), and click away to see it drawn again.
  */
-function EditableText({ value, display, placeholder, multiline, block, mono, onStart, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
+function EditableText({ value, display, placeholder, multiline, block, mono, formatted, onStart, onChange, onDone, autoStart, onAutoStarted, onSlash }: {
   value: string
   display: ReactNode
   placeholder: string
   multiline?: boolean
   block?: boolean // the display is a block (a list, code) rather than a run of text
   mono?: boolean
+  formatted?: boolean // the page draws **bold**, *italic*, `code` and [links] in it: the formatting shortcuts work
   onStart: () => void
   onChange: (value: string) => void
   onDone?: () => void // editing finished (clicked away, Enter or Escape)
@@ -211,6 +301,9 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
     onSlash(choice, before)
   }
 
+  // The same cleanup as typing gets (below), for when the browser won't apply a shortcut itself
+  const formatting = formattingHandlers((text) => onChange(multiline ? text : text.replace(/\n/g, " ")))
+
   if (editing) {
     const box = (
       <textarea
@@ -228,7 +321,9 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
           setEditing(false)
           onDone?.()
         }}
+        onPaste={formatted ? formatting.onPaste : undefined}
         onKeyDown={(e) => {
+          if (formatted && formatting.onKeyDown(e)) return
           // While the "/" menu is open, the arrow keys, Enter and Escape belong to it
           if (slash && matches.length) {
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -256,12 +351,15 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
         style={{ font: mono ? undefined : "inherit", color: "inherit", letterSpacing: "inherit", lineHeight: "inherit", background: "var(--surface)" }}
       />
     )
-    if (!onSlash) return box
-    // Paragraphs: the box plus the "/" menu under it (the wrapper gives the menu its position)
+    const menuOpen = !!slash && matches.length > 0
+    if (!onSlash && !formatted) return box
+    // The box plus what shows under it: the shortcuts hint, or (paragraphs) the "/" menu in its
+    // place. The wrapper is what they're positioned against.
     return (
-      <span className="relative inline-block w-full align-top">
+      <span className={`relative ${block ? "block" : "inline-block w-full align-top"}`}>
         {box}
-        {slash && matches.length > 0 && (
+        {formatted && !menuOpen && <FormattingHint />}
+        {menuOpen && slash && (
           <span className={`absolute left-0 z-[80] grid max-h-[50vh] w-80 overflow-auto rounded-lg border p-1 shadow-lg ${slash.above ? "bottom-full mb-1" : "top-full mt-1"}`} style={{ background: "var(--bg)", borderColor: "var(--border-2)" }}>
             {matches.map(({ choice, label, hint, Icon }, i) => (
               <button
@@ -293,6 +391,10 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
       role="button"
       tabIndex={0}
       title="Click to edit"
+      // The site's pointer (components/ipad-cursor.tsx) turns into a grey pill behind anything
+      // with role="button", sized to the line under it: over a paragraph that was a one-line
+      // bar. This is text you click into, so it gets the text I-beam instead, as in a text box.
+      data-cursor="text"
       // Capture phase: a link inside the text should open the editor, not leave the page
       onClickCapture={(e) => {
         e.preventDefault()
@@ -305,7 +407,10 @@ function EditableText({ value, display, placeholder, multiline, block, mono, onS
           start()
         }
       }}
-      className="cursor-text rounded-sm outline-dashed outline-1 outline-offset-2 outline-transparent hover:outline-[var(--text-4)] focus-visible:outline-[var(--text-3)]"
+      // multiline (paragraphs, quotes, the mission): a block, so the dashed hover outline is one
+      // rectangle around the text, not a ragged shape traced line by line. Each of these is the
+      // only thing in its <p>, so nothing else moves. 📖 Learn: how outline draws on inline boxes
+      className={`${multiline ? "block " : ""}cursor-text rounded-sm outline-dashed outline-1 outline-offset-2 outline-transparent hover:outline-[var(--text-4)] focus-visible:outline-[var(--text-3)]`}
     >
       {value ? display : <span style={{ opacity: 0.4, fontStyle: "italic" }}>{placeholder}</span>}
     </Tag>
@@ -886,7 +991,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
 
   // ── The hooks the page calls to make each piece editable ──
   const hooks: EditHooks = {
-    text: ({ path, value, display, placeholder, multiline }) => {
+    text: ({ path, value, display, placeholder, multiline, formatted }) => {
       const last = path[path.length - 1]
       const isList = last === "items"
       return (
@@ -897,6 +1002,7 @@ export function CaseStudyEditor({ initial, publishedMarkdown: publishedAtStart, 
           multiline={multiline}
           block={isList || last === "code"}
           mono={last === "code"}
+          formatted={formatted && last !== "code"}
           onStart={remember}
           onChange={(v) => change((s) => setAt(s, path, isList ? v.split("\n") : v), false)}
           onDone={() => change((s) => anchorFromTitle(s, path), false)}
@@ -1158,13 +1264,13 @@ function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onSt
   return (
     <div className="mb-12 rounded-lg border border-dashed p-4" style={{ borderColor: "var(--border-2)" }}>
       <p className="mb-3 text-xs" style={{ color: "var(--text-3)" }}>
-        Details, folded on the page. Everything before &ldquo;Overview&rdquo; sits in the left column. One line per row; [links](https://…) work.
+        Details, folded on the page. Everything before &ldquo;Overview&rdquo; sits in the left column. One line per row; [links](https://…) and the bold, italic, code and link shortcuts work.
       </p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {details.map((d, i) => (
           <div key={i} className="group/detail relative">
             <input className="section-label mb-1 w-full bg-transparent focus:outline-none" value={d.label} onFocus={onStart} onChange={(e) => set(i, { label: e.target.value })} placeholder="Label" />
-            <textarea className={`${field} resize-none`} rows={Math.max(1, d.lines.length)} value={d.lines.join("\n")} onFocus={onStart} onChange={(e) => set(i, { lines: e.target.value.split("\n") })} />
+            <DetailLines lines={d.lines} onStart={onStart} onChange={(lines) => set(i, { lines })} />
             <div className={`absolute right-0 top-0 flex ${showOnDetailHover}`}>
               <button className={iconButton} disabled={i === 0} onClick={() => onChange(reorder(details, i, i - 1), true)} aria-label="Move up"><ArrowUp className="h-3 w-3" /></button>
               <button className={iconButton} disabled={i === details.length - 1} onClick={() => onChange(reorder(details, i, i + 2), true)} aria-label="Move down"><ArrowDown className="h-3 w-3" /></button>
@@ -1175,6 +1281,22 @@ function DetailsEditor({ details, onStart, onChange }: { details: Detail[]; onSt
       </div>
       <button className={`${chip} mt-3`} onClick={() => onChange([...details, { label: "", lines: [""] }], true)}><Plus className="h-3.5 w-3.5" />Add a detail</button>
     </div>
+  )
+}
+
+/** One detail's lines, one per row, with the formatting shortcuts (they're drawn formatted on the page) */
+function DetailLines({ lines, onStart, onChange }: { lines: string[]; onStart: () => void; onChange: (lines: string[]) => void }) {
+  const formatting = formattingHandlers((text) => onChange(text.split("\n")))
+  return (
+    <textarea
+      className={`${field} resize-none`}
+      rows={Math.max(1, lines.length)}
+      value={lines.join("\n")}
+      onFocus={onStart}
+      onChange={(e) => onChange(e.target.value.split("\n"))}
+      onKeyDown={formatting.onKeyDown}
+      onPaste={formatting.onPaste}
+    />
   )
 }
 
